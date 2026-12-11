@@ -3,11 +3,11 @@ import { useApp, DEPARTMENTS } from '../context/AppContext'
 
 const emptyFee = {
   className: '', department: '', totalAmount: '', dueDate: '',
-  accountNo: '', ifscCode: '', bankName: '', description: ''
+  accountNo: '', ifscCode: '', bankName: '', upiId: '', description: ''
 }
 
 export default function FeeManagement() {
-  const { fees, addFee, updateFee, deleteFee, classes, feePayments, students } = useApp()
+  const { fees, addFee, updateFee, deleteFee, classes, feePayments, updateFeePayment, students } = useApp()
 
   const [showForm, setShowForm]     = useState(false)
   const [editId, setEditId]         = useState(null)
@@ -113,7 +113,7 @@ export default function FeeManagement() {
                           {fee.dueDate}
                         </span>
                       </td>
-                      <td className="px-4 py-4 text-xs text-gray-500">{fee.bankName || '—'}</td>
+                      <td className="px-4 py-4 text-xs text-gray-500">{fee.bankName || '—'}{fee.upiId && <span className="ml-1 text-indigo-500 font-mono">📱</span>}</td>
                       <td className="px-4 py-4">
                         <span className="text-green-700 font-bold">{stats.paid}</span>
                         <span className="text-gray-400 text-xs">/{stats.total}</span>
@@ -234,6 +234,14 @@ export default function FeeManagement() {
                       className="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
                       placeholder="e.g. State Bank of India" />
                   </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-semibold text-indigo-600 mb-1.5">📱 UPI ID <span className="text-gray-400 font-normal">(for QR code payment)</span></label>
+                    <input type="text" value={form.upiId}
+                      onChange={e => setForm({...form, upiId: e.target.value})}
+                      className="w-full border-2 border-indigo-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500 font-mono"
+                      placeholder="e.g. vsit@sbi or 9876543210@upi" />
+                    <p className="text-xs text-gray-400 mt-1">Student will see QR code — UPI ID itself will be hidden</p>
+                  </div>
                 </div>
               </div>
 
@@ -273,20 +281,38 @@ export default function FeeManagement() {
                   </div>
                   {payments.length === 0
                     ? <p className="text-center text-gray-400 py-8">No payments yet.</p>
-                    : <div className="space-y-2">
+                    : <div className="space-y-3">
                         {payments.map(p => (
-                          <div key={p.id} className="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
-                            <div>
-                              <p className="font-semibold text-gray-800 text-sm">{p.studentName}</p>
-                              <p className="text-xs text-gray-400">{p.rollNo} • {p.paidOn}</p>
-                              {p.transactionId && <p className="text-xs text-indigo-500 font-mono">TXN: {p.transactionId}</p>}
+                          <div key={p.id} className="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
+                            <div className="flex items-start justify-between">
+                              <div>
+                                <p className="font-semibold text-gray-800 text-sm">{p.studentName}</p>
+                                <p className="text-xs text-gray-400">{p.rollNo} • {p.paidOn}</p>
+                                {p.utrNumber && <p className="text-xs text-green-600 font-mono font-semibold mt-0.5">UTR: {p.utrNumber}</p>}
+                                {p.utrDate && <p className="text-xs text-gray-400">Payment Date: {p.utrDate}</p>}
+                              </div>
+                              <div className="text-right">
+                                <p className="font-black text-gray-800">₹{Number(p.amountPaid).toLocaleString('en-IN')}</p>
+                                <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
+                                  p.status === 'Verified'             ? 'bg-green-100 text-green-700'
+                                  : p.status === 'Pending Verification' ? 'bg-yellow-100 text-yellow-700'
+                                  : p.status === 'Rejected'           ? 'bg-red-100 text-red-600'
+                                  : 'bg-blue-100 text-blue-700'
+                                }`}>{p.status}</span>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <p className="font-black text-green-600">₹{Number(p.amountPaid).toLocaleString('en-IN')}</p>
-                              <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${p.status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                                {p.status}
-                              </span>
-                            </div>
+                            {p.status === 'Pending Verification' && (
+                              <div className="mt-2 flex gap-2">
+                                <button onClick={() => updateFeePayment(p.id, { status: 'Verified' })}
+                                  className="flex-1 bg-green-500 text-white text-xs py-2 rounded-lg font-semibold hover:bg-green-600 transition-colors">
+                                  ✅ Verify
+                                </button>
+                                <button onClick={() => updateFeePayment(p.id, { status: 'Rejected' })}
+                                  className="flex-1 bg-red-50 text-red-600 text-xs py-2 rounded-lg font-semibold hover:bg-red-100 transition-colors">
+                                  ❌ Reject
+                                </button>
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>

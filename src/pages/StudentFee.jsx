@@ -1,62 +1,100 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useApp } from '../context/AppContext'
 
+// Generate UPI QR code URL using api.qrserver.com (free, no install needed)
+function getUpiQrUrl(upiId, name, amount) {
+  const upiString = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(name)}&am=${amount}&cu=INR&tn=${encodeURIComponent('VSIT Fee Payment')}`
+  return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiString)}`
+}
+
 export default function StudentFee() {
-  const { currentUser, fees, feePayments, recordFeePayment } = useApp()
+  const { currentUser, fees, feePayments, recordFeePayment, updateFeePayment } = useApp()
 
   const myFee = fees.find(f =>
     f.className === currentUser?.class && f.department === currentUser?.department
   )
 
-  const myPayments = feePayments.filter(p => p.studentId === currentUser?.id)
-  const totalPaid  = myPayments.filter(p => p.status === 'Paid').reduce((sum, p) => sum + (p.amountPaid || 0), 0)
-  const remaining  = myFee ? Math.max(0, Number(myFee.totalAmount) - totalPaid) : 0
-  const isPaid     = myFee && remaining === 0
+  const myPayments    = feePayments.filter(p => p.studentId === currentUser?.id)
+  const totalPaid     = myPayments.filter(p => p.status === 'Verified').reduce((sum, p) => sum + (p.amountPaid || 0), 0)
+  const pendingAmount = myPayments.filter(p => p.status === 'Pending Verification').reduce((sum, p) => sum + (p.amountPaid || 0), 0)
+  const remaining     = myFee ? Math.max(0, Number(myFee.totalAmount) - totalPaid - pendingAmount) : 0
+  const isPaid        = myFee && (totalPaid + pendingAmount) >= Number(myFee.totalAmount)
+  const isOverdue     = myFee && new Date(myFee.dueDate) < new Date() && !isPaid
 
-  const isOverdue  = myFee && new Date(myFee.dueDate) < new Date() && !isPaid
+  // ── Payment flow state ────────────────────────────────────────────────────
+  // step: 'amount' | 'qr' | 'utr' | 'success'
+  const [step, setStep]           = useState('amount')
+  const [payAmount, setPayAmount] = useState('')
+  const [payError, setPayError]   = useState('')
+  const [showModal, setShowModal] = useState(false)
+  const [savedPayId, setSavedPayId] = useState(null)
 
-  // ── Payment modal ─────────────────────────────────────────────────────────
-  const [showPayModal, setShowPayModal] = useState(false)
-  const [payAmount, setPayAmount]       = useState('')
-  const [payStep, setPayStep]           = useState(1) // 1=amount, 2=processing, 3=success
-  const [txnId, setTxnId]               = useState('')
-  const [payError, setPayError]         = useState('')
+  // UTR form
+  const [utrNumber, setUtrNumber] = useState('')
+  const [utrDate, setUtrDate]     = useState(new Date().toISOString().split('T')[0])
+  const [utrError, setUtrError]   = useState('')
 
-  const handleInitiatePay = (e) => {
+  const openPayModal = () => {
+    setStep('amount')
+    setPayAmount(remaining.toString())
+    setPayError('')
+    setUtrNumber('')
+    setUtrDate(new Date().toISOString().split('T')[0])
+    setUtrError('')
+    setSavedPayId(null)
+    setShowModal(true)
+  }
+
+  const closeModal = () => setShowModal(false)
+
+  // Step 1 → 2: validate amount → show QR
+  const handleProceedToQR = (e) => {
     e.preventDefault()
     setPayError('')
     if (!payAmount || isNaN(payAmount) || Number(payAmount) <= 0) {
       setPayError('Please enter a valid amount.'); return
     }
     if (Number(payAmount) > remaining) {
-      setPayError(`Amount cannot exceed remaining fee ₹${remaining.toLocaleString('en-IN')}.`); return
+      setPayError(`Amount cannot exceed ₹${remaining.toLocaleString('en-IN')}.`); return
     }
-    setPayStep(2)
-    // Simulate payment processing
-    setTimeout(() => {
-      const generatedTxn = 'VSIT' + Date.now().toString().slice(-8)
-      setTxnId(generatedTxn)
-      setPayStep(3)
-      recordFeePayment({
-        studentId:   currentUser.id,
-        rollNo:      currentUser.rollNo,
-        studentName: currentUser.name,
-        feeId:       myFee.id,
-        className:   myFee.className,
-        department:  myFee.department,
-        amountPaid:  Number(payAmount),
-        transactionId: generatedTxn,
-        status:      'Paid',
-      })
-    }, 2500)
+    setStep('qr')
   }
 
-  const closePayModal = () => {
-    setShowPayModal(false)
-    setPayStep(1)
-    setPayAmount('')
-    setPayError('')
-    setTxnId('')
+  // Step 2 → 3: "I have paid" → show UTR form + save pending record
+  const handleIPaid = async () => {
+    // Save a pending payment record
+    const ref = await recordFeePayment({
+      studentId:   currentUser.id,
+      rollNo:      currentUser.rollNo,
+      studentName: currentUser.name,
+      feeId:       myFee.id,
+      className:   myFee.className,
+      department:  myFee.department,
+      amountPaid:  Number(payAmount),
+      status:      'Pending Verification',
+      utrNumber:   '',
+      utrDate:     '',
+    })
+    // We'll update it with UTR shortly
+    setStep('utr')
+  }
+
+  // Step 3 → 4: submit UTR
+  const handleSubmitUTR = async (e) => {
+    e.preventDefault()
+    setUtrError('')
+    if (!utrNumber.trim()) { setUtrError('UTR / Reference number is required.'); return }
+    if (!utrDate)          { setUtrError('Payment date is required.'); return }
+
+    // Find the latest pending payment for this student+fee and update it
+    const pending = [...feePayments]
+      .filter(p => p.studentId === currentUser.id && p.feeId === myFee.id && p.status === 'Pending Verification' && !p.utrNumber)
+      .sort((a, b) => (b.paidOn || '').localeCompare(a.paidOn || ''))
+
+    if (pending.length > 0) {
+      await updateFeePayment(pending[0].id, { utrNumber: utrNumber.trim(), utrDate })
+    }
+    setStep('success')
   }
 
   if (!myFee) {
@@ -79,10 +117,10 @@ export default function StudentFee() {
     <div className="space-y-6 max-w-2xl">
       <div>
         <h2 className="text-2xl font-bold text-gray-800">Fee Payment</h2>
-        <p className="text-gray-500 text-sm mt-1">View your fee details and make payment.</p>
+        <p className="text-gray-500 text-sm mt-1">View your fee details and pay via UPI.</p>
       </div>
 
-      {/* Fee Status Card */}
+      {/* Fee Status Banner */}
       <div className={`rounded-2xl p-6 text-white bg-gradient-to-r ${
         isPaid ? 'from-green-500 to-emerald-600'
         : isOverdue ? 'from-red-500 to-rose-600'
@@ -90,74 +128,82 @@ export default function StudentFee() {
       }`}>
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-white text-opacity-80 text-sm font-medium">{myFee.description || 'Fee Details'}</p>
+            <p className="text-white text-opacity-80 text-sm">{myFee.description || 'Fee Details'}</p>
             <h3 className="text-3xl font-black mt-1">₹{Number(myFee.totalAmount).toLocaleString('en-IN')}</h3>
             <p className="text-white text-opacity-70 text-xs mt-1">Total Fee Amount</p>
           </div>
-          <div className="text-right">
-            <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold bg-white ${
-              isPaid ? 'text-green-700' : isOverdue ? 'text-red-700' : 'text-indigo-700'
-            }`}>
-              {isPaid ? '✅ PAID' : isOverdue ? '⚠️ OVERDUE' : '🔔 DUE'}
-            </span>
-          </div>
+          <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold bg-white ${
+            isPaid ? 'text-green-700' : isOverdue ? 'text-red-700' : 'text-indigo-700'
+          }`}>
+            {isPaid ? '✅ PAID' : isOverdue ? '⚠️ OVERDUE' : '🔔 DUE'}
+          </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-3">
+        <div className="mt-4 grid grid-cols-4 gap-2">
           {[
-            { label: 'Total',     value: `₹${Number(myFee.totalAmount).toLocaleString('en-IN')}` },
-            { label: 'Paid',      value: `₹${totalPaid.toLocaleString('en-IN')}` },
-            { label: 'Remaining', value: `₹${remaining.toLocaleString('en-IN')}` },
+            { label: 'Total',    value: `₹${Number(myFee.totalAmount).toLocaleString('en-IN')}` },
+            { label: 'Verified', value: `₹${totalPaid.toLocaleString('en-IN')}` },
+            { label: 'Pending',  value: `₹${pendingAmount.toLocaleString('en-IN')}` },
+            { label: 'Balance',  value: `₹${remaining.toLocaleString('en-IN')}` },
           ].map(item => (
-            <div key={item.label} className="bg-white bg-opacity-15 rounded-xl p-3 text-center">
-              <p className="text-white font-black text-lg">{item.value}</p>
+            <div key={item.label} className="bg-white bg-opacity-15 rounded-xl p-2 text-center">
+              <p className="text-white font-black text-sm">{item.value}</p>
               <p className="text-white text-opacity-70 text-xs">{item.label}</p>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Fee Info */}
-      <div className="bg-white rounded-2xl shadow-sm p-5 space-y-3">
+      {/* Fee Details */}
+      <div className="bg-white rounded-2xl shadow-sm p-5 space-y-2">
         <h3 className="font-bold text-gray-700 mb-3">📋 Fee Details</h3>
         {[
-          { label: 'Class',        value: myFee.className },
-          { label: 'Department',   value: myFee.department },
-          { label: 'Due Date',     value: myFee.dueDate, red: isOverdue },
-          { label: 'Description',  value: myFee.description || '—' },
+          { label: 'Class',      value: myFee.className },
+          { label: 'Department', value: myFee.department },
+          { label: 'Due Date',   value: myFee.dueDate, red: isOverdue },
+          { label: 'Description', value: myFee.description || '—' },
+          { label: 'Payment Mode', value: myFee.upiId ? '📱 UPI / QR Code' : '🏦 Bank Transfer' },
         ].map(item => (
           <div key={item.label} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
             <span className="text-sm text-gray-500 font-medium">{item.label}</span>
             <span className={`text-sm font-semibold ${item.red ? 'text-red-600' : 'text-gray-800'}`}>{item.value}</span>
           </div>
         ))}
-        {/* Account details HIDDEN from student */}
+        {/* Account No / IFSC / UPI ID — NEVER shown to student */}
       </div>
 
       {/* Progress Bar */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
         <div className="flex justify-between text-sm mb-2">
           <span className="font-semibold text-gray-700">Payment Progress</span>
-          <span className="font-bold text-indigo-700">{Math.round((totalPaid / Number(myFee.totalAmount)) * 100)}%</span>
+          <span className="font-bold text-indigo-700">
+            {Math.round(((totalPaid + pendingAmount) / Number(myFee.totalAmount)) * 100)}%
+          </span>
         </div>
         <div className="w-full bg-gray-100 rounded-full h-4 overflow-hidden">
-          <div
-            className={`h-4 rounded-full transition-all duration-500 ${isPaid ? 'bg-green-500' : 'bg-indigo-500'}`}
-            style={{ width: `${Math.min(100, (totalPaid / Number(myFee.totalAmount)) * 100)}%` }}
-          />
+          <div className="h-4 rounded-full bg-indigo-200 transition-all duration-500"
+            style={{ width: `${Math.min(100, ((totalPaid + pendingAmount) / Number(myFee.totalAmount)) * 100)}%` }}>
+            <div className="h-full rounded-full bg-indigo-600"
+              style={{ width: `${totalPaid + pendingAmount > 0 ? Math.min(100, (totalPaid / (totalPaid + pendingAmount)) * 100) : 0}%` }} />
+          </div>
         </div>
-        <div className="flex justify-between text-xs text-gray-400 mt-1.5">
-          <span>₹0</span>
-          <span>₹{Number(myFee.totalAmount).toLocaleString('en-IN')}</span>
+        <div className="flex justify-between text-xs mt-1.5">
+          <span className="text-indigo-600 font-medium">✅ Verified: ₹{totalPaid.toLocaleString('en-IN')}</span>
+          {pendingAmount > 0 && <span className="text-yellow-600 font-medium">⏳ Pending: ₹{pendingAmount.toLocaleString('en-IN')}</span>}
         </div>
       </div>
 
       {/* Pay Button */}
-      {!isPaid && (
-        <button onClick={() => { setShowPayModal(true); setPayAmount(remaining.toString()); setPayStep(1) }}
+      {!isPaid && remaining > 0 && (
+        <button onClick={openPayModal}
           className="w-full bg-gradient-to-r from-indigo-600 to-purple-700 text-white py-4 rounded-2xl font-bold text-base shadow-lg hover:shadow-xl hover:scale-[1.01] transition-all">
-          💳 Pay Now — ₹{remaining.toLocaleString('en-IN')} Remaining
+          📱 Pay ₹{remaining.toLocaleString('en-IN')} via UPI
         </button>
+      )}
+      {pendingAmount > 0 && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-2xl px-4 py-3 text-sm text-yellow-700 text-center">
+          ⏳ ₹{pendingAmount.toLocaleString('en-IN')} payment pending admin verification.
+        </div>
       )}
 
       {/* Payment History */}
@@ -168,124 +214,196 @@ export default function StudentFee() {
         ) : (
           <div className="space-y-2">
             {myPayments.map(p => (
-              <div key={p.id} className="flex items-center justify-between bg-green-50 border border-green-100 rounded-xl px-4 py-3">
-                <div>
-                  <p className="font-semibold text-gray-800 text-sm">₹{Number(p.amountPaid).toLocaleString('en-IN')}</p>
-                  <p className="text-xs text-gray-400">{p.paidOn}</p>
-                  {p.transactionId && (
-                    <p className="text-xs text-indigo-500 font-mono">TXN: {p.transactionId}</p>
-                  )}
+              <div key={p.id} className={`border rounded-xl px-4 py-3 ${
+                p.status === 'Verified'             ? 'bg-green-50 border-green-100'
+                : p.status === 'Rejected'           ? 'bg-red-50 border-red-100'
+                : 'bg-yellow-50 border-yellow-100'
+              }`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="font-bold text-gray-800">₹{Number(p.amountPaid).toLocaleString('en-IN')}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">Submitted: {p.paidOn}</p>
+                    {p.utrNumber && <p className="text-xs text-gray-600 font-mono mt-0.5">UTR: {p.utrNumber}</p>}
+                    {p.utrDate   && <p className="text-xs text-gray-400">Payment Date: {p.utrDate}</p>}
+                  </div>
+                  <span className={`text-xs px-2.5 py-1 rounded-full font-bold ${
+                    p.status === 'Verified'             ? 'bg-green-100 text-green-700'
+                    : p.status === 'Rejected'           ? 'bg-red-100 text-red-600'
+                    : 'bg-yellow-100 text-yellow-700'
+                  }`}>{p.status === 'Verified' ? '✅ Verified' : p.status === 'Rejected' ? '❌ Rejected' : '⏳ Pending'}</span>
                 </div>
-                <span className="bg-green-100 text-green-700 text-xs px-3 py-1 rounded-full font-bold">✅ Paid</span>
+                {p.status === 'Rejected' && (
+                  <p className="text-xs text-red-500 mt-1">Payment rejected by admin. Please re-submit with correct UTR.</p>
+                )}
               </div>
             ))}
           </div>
         )}
       </div>
 
-      {/* ══ PAYMENT MODAL ══ */}
-      {showPayModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-7">
+      {/* ══════════ PAYMENT MODAL ══════════ */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
 
-            {/* Step 1 — Enter Amount */}
-            {payStep === 1 && (
-              <>
-                <div className="text-center mb-6">
-                  <div className="text-4xl mb-2">💳</div>
-                  <h3 className="text-xl font-bold text-gray-800">Make Payment</h3>
-                  <p className="text-gray-500 text-sm mt-1">Remaining: <span className="font-bold text-indigo-700">₹{remaining.toLocaleString('en-IN')}</span></p>
+            {/* ── Step 1: Enter Amount ── */}
+            {step === 'amount' && (
+              <div className="p-7">
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-xl font-bold text-gray-800">💳 Pay Fee</h3>
+                  <button onClick={closeModal} className="text-gray-400 hover:text-gray-600 text-2xl">×</button>
                 </div>
+                <p className="text-sm text-gray-500 mb-4">Balance: <span className="font-bold text-indigo-700">₹{remaining.toLocaleString('en-IN')}</span></p>
 
-                <form onSubmit={handleInitiatePay} className="space-y-4">
+                <form onSubmit={handleProceedToQR} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">Amount to Pay (₹)</label>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">Amount to Pay (₹) *</label>
                     <input type="number" value={payAmount} min="1" max={remaining}
                       onChange={e => { setPayAmount(e.target.value); setPayError('') }}
-                      className="w-full border-2 border-indigo-200 rounded-xl px-4 py-3 text-lg font-bold text-center focus:outline-none focus:border-indigo-500"
-                      placeholder="Enter amount" />
+                      className="w-full border-2 border-indigo-200 rounded-xl px-4 py-3 text-2xl font-black text-center focus:outline-none focus:border-indigo-500"
+                      placeholder="0" />
                     <div className="flex gap-2 mt-2">
-                      {[25, 50, 100].map(pct => (
+                      {[25, 50, 75, 100].map(pct => (
                         <button key={pct} type="button"
                           onClick={() => setPayAmount(Math.ceil(remaining * pct / 100).toString())}
-                          className="flex-1 text-xs bg-indigo-50 text-indigo-700 py-1.5 rounded-lg hover:bg-indigo-100 font-semibold">
+                          className="flex-1 text-xs bg-indigo-50 text-indigo-700 py-2 rounded-lg hover:bg-indigo-100 font-bold">
                           {pct}%
                         </button>
                       ))}
-                      <button type="button" onClick={() => setPayAmount(remaining.toString())}
-                        className="flex-1 text-xs bg-indigo-600 text-white py-1.5 rounded-lg font-semibold">
-                        Full
-                      </button>
                     </div>
                   </div>
-
-                  {payError && <p className="text-red-500 text-sm bg-red-50 border border-red-200 rounded-xl px-3 py-2">⚠️ {payError}</p>}
-
-                  <div className="bg-indigo-50 rounded-xl p-3 text-xs text-indigo-700">
-                    <p className="font-semibold mb-1">📌 Payment Info</p>
-                    <p>• {myFee.bankName || 'Bank Transfer'}</p>
-                    <p>• Secure simulated payment gateway</p>
-                    <p>• Transaction receipt will be generated</p>
-                  </div>
-
+                  {payError && <p className="text-red-500 text-sm bg-red-50 border border-red-100 rounded-xl px-3 py-2">⚠️ {payError}</p>}
                   <div className="flex gap-3">
-                    <button type="button" onClick={closePayModal}
+                    <button type="button" onClick={closeModal}
                       className="flex-1 border-2 border-gray-200 text-gray-600 py-3 rounded-xl font-semibold text-sm">Cancel</button>
                     <button type="submit"
                       className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-700 text-white py-3 rounded-xl font-semibold text-sm">
-                      Proceed →
+                      Generate QR →
                     </button>
                   </div>
                 </form>
-              </>
-            )}
-
-            {/* Step 2 — Processing */}
-            {payStep === 2 && (
-              <div className="text-center py-8">
-                <div className="text-5xl mb-4 animate-bounce">⏳</div>
-                <h3 className="text-xl font-bold text-gray-800">Processing Payment...</h3>
-                <p className="text-gray-500 text-sm mt-2">Please wait, do not close this window.</p>
-                <div className="mt-6 flex justify-center gap-1.5">
-                  {[0, 1, 2].map(i => (
-                    <div key={i} className="w-3 h-3 bg-indigo-500 rounded-full animate-bounce"
-                      style={{ animationDelay: `${i * 150}ms` }} />
-                  ))}
-                </div>
               </div>
             )}
 
-            {/* Step 3 — Success */}
-            {payStep === 3 && (
-              <div className="text-center">
-                <div className="text-6xl mb-4">✅</div>
-                <h3 className="text-2xl font-black text-green-600">Payment Successful!</h3>
-                <p className="text-gray-500 text-sm mt-2">Your payment has been recorded.</p>
+            {/* ── Step 2: Show QR Code ── */}
+            {step === 'qr' && (
+              <div className="p-7 text-center">
+                <div className="flex items-center justify-between mb-4">
+                  <button onClick={() => setStep('amount')} className="text-gray-400 hover:text-gray-600 text-sm">← Back</button>
+                  <button onClick={closeModal} className="text-gray-400 hover:text-gray-600 text-2xl">×</button>
+                </div>
 
-                <div className="bg-green-50 border border-green-200 rounded-2xl p-4 mt-5 space-y-2 text-left">
+                <h3 className="text-xl font-bold text-gray-800 mb-1">Scan & Pay</h3>
+                <p className="text-gray-500 text-sm mb-4">Pay ₹{Number(payAmount).toLocaleString('en-IN')} using any UPI app</p>
+
+                {myFee.upiId ? (
+                  <>
+                    {/* QR Code */}
+                    <div className="inline-block p-3 bg-white border-4 border-indigo-100 rounded-2xl shadow-md mb-4">
+                      <img
+                        src={getUpiQrUrl(myFee.upiId, myFee.bankName || 'VSIT', payAmount)}
+                        alt="UPI QR Code"
+                        className="w-52 h-52"
+                        onError={e => { e.target.style.display='none' }}
+                      />
+                    </div>
+
+                    {/* Payee name only — UPI ID hidden */}
+                    <div className="bg-indigo-50 rounded-2xl px-4 py-3 mb-4">
+                      <p className="text-xs text-gray-500 mb-0.5">Paying to</p>
+                      <p className="font-bold text-indigo-800 text-lg">{myFee.bankName || 'VSIT Fee Account'}</p>
+                      <p className="text-indigo-600 font-black text-xl mt-1">₹{Number(payAmount).toLocaleString('en-IN')}</p>
+                    </div>
+
+                    <div className="bg-gray-50 rounded-xl px-4 py-3 mb-5 text-left text-xs text-gray-500 space-y-1">
+                      <p>📱 Open any UPI app (GPay, PhonePe, Paytm, etc.)</p>
+                      <p>📷 Scan this QR code</p>
+                      <p>✅ Complete payment of <span className="font-bold text-gray-700">₹{Number(payAmount).toLocaleString('en-IN')}</span></p>
+                      <p>📝 Note the UTR/Reference number after payment</p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-2xl p-4 mb-5 text-sm text-yellow-700">
+                    ⚠️ UPI ID not set by admin yet. Please contact admin for payment details.
+                  </div>
+                )}
+
+                <button onClick={handleIPaid}
+                  className="w-full bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-base transition-colors shadow-md">
+                  ✅ I Have Paid — Submit UTR
+                </button>
+              </div>
+            )}
+
+            {/* ── Step 3: Enter UTR ── */}
+            {step === 'utr' && (
+              <div className="p-7">
+                <h3 className="text-xl font-bold text-gray-800 mb-1">🧾 Submit Payment Proof</h3>
+                <p className="text-sm text-gray-500 mb-5">Enter the UTR / Reference number from your UPI payment receipt.</p>
+
+                <div className="bg-green-50 border border-green-200 rounded-2xl px-4 py-3 mb-5">
+                  <p className="text-xs text-gray-500">Amount</p>
+                  <p className="font-black text-green-700 text-xl">₹{Number(payAmount).toLocaleString('en-IN')}</p>
+                </div>
+
+                <form onSubmit={handleSubmitUTR} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">UTR / Reference Number *</label>
+                    <input type="text" value={utrNumber}
+                      onChange={e => { setUtrNumber(e.target.value.toUpperCase()); setUtrError('') }}
+                      className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm font-mono font-bold focus:outline-none focus:border-indigo-500"
+                      placeholder="e.g. 123456789012" />
+                    <p className="text-xs text-gray-400 mt-1">Found in your UPI app payment history</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">Payment Date *</label>
+                    <input type="date" value={utrDate}
+                      onChange={e => { setUtrDate(e.target.value); setUtrError('') }}
+                      className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500" />
+                  </div>
+                  {utrError && <p className="text-red-500 text-sm bg-red-50 border border-red-100 rounded-xl px-3 py-2">⚠️ {utrError}</p>}
+
+                  <button type="submit"
+                    className="w-full bg-gradient-to-r from-indigo-600 to-purple-700 text-white py-4 rounded-2xl font-bold text-sm shadow-md hover:shadow-lg transition-all">
+                    📤 Submit for Verification
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* ── Step 4: Success ── */}
+            {step === 'success' && (
+              <div className="p-7 text-center">
+                <div className="text-6xl mb-4">🎉</div>
+                <h3 className="text-2xl font-black text-green-600 mb-2">Submitted!</h3>
+                <p className="text-gray-600 text-sm mb-5">Your payment has been submitted for verification. Admin will verify and update your status.</p>
+
+                <div className="bg-gray-50 border border-gray-100 rounded-2xl p-4 mb-5 text-left space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Amount Paid</span>
-                    <span className="font-bold text-green-700">₹{Number(payAmount).toLocaleString('en-IN')}</span>
+                    <span className="text-gray-500">Amount</span>
+                    <span className="font-bold text-gray-800">₹{Number(payAmount).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Transaction ID</span>
-                    <span className="font-mono font-bold text-indigo-700 text-xs">{txnId}</span>
+                    <span className="text-gray-500">UTR Number</span>
+                    <span className="font-mono font-bold text-indigo-700">{utrNumber}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Date</span>
-                    <span className="font-semibold text-gray-800">{new Date().toLocaleDateString('en-IN')}</span>
+                    <span className="text-gray-500">Payment Date</span>
+                    <span className="font-semibold text-gray-800">{utrDate}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Remaining</span>
-                    <span className={`font-bold ${(remaining - Number(payAmount)) <= 0 ? 'text-green-700' : 'text-orange-600'}`}>
-                      ₹{Math.max(0, remaining - Number(payAmount)).toLocaleString('en-IN')}
-                    </span>
+                    <span className="text-gray-500">Status</span>
+                    <span className="bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full text-xs font-bold">⏳ Pending Verification</span>
                   </div>
                 </div>
 
-                <button onClick={closePayModal}
-                  className="mt-5 w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded-xl font-bold text-sm transition-colors">
-                  🎉 Done
+                <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 text-xs text-blue-700 mb-5 text-left">
+                  ℹ️ Admin will verify your payment shortly. Once verified, your fee status will update automatically.
+                </div>
+
+                <button onClick={closeModal}
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold text-sm transition-colors">
+                  Done ✓
                 </button>
               </div>
             )}
