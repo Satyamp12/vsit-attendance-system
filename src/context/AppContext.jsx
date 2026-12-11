@@ -24,9 +24,9 @@ export const DEPARTMENTS = [
 
 export function AppProvider({ children }) {
   const [currentUser, setCurrentUser]           = useState(() => {
-    // Restore user from sessionStorage on refresh
+    // Restore user from localStorage - persists even after app close
     try {
-      const saved = sessionStorage.getItem('vsit_user')
+      const saved = localStorage.getItem('vsit_user')
       return saved ? JSON.parse(saved) : null
     } catch { return null }
   })
@@ -164,7 +164,7 @@ export function AppProvider({ children }) {
       if (identifier === adminState.email && password === adminState.password) {
         const user = { name: adminState.name, role: 'admin', email: identifier }
         setCurrentUser(user)
-        sessionStorage.setItem('vsit_user', JSON.stringify(user))
+        localStorage.setItem('vsit_user', JSON.stringify(user))
         return { success: true }
       }
       return { success: false, msg: 'Invalid admin credentials.' }
@@ -177,7 +177,7 @@ export function AppProvider({ children }) {
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
       const hodUser = { ...hod, role: 'hod' }
       setCurrentUser(hodUser)
-      sessionStorage.setItem('vsit_user', JSON.stringify(hodUser))
+      localStorage.setItem('vsit_user', JSON.stringify(hodUser))
       return { success: true }
     }
     if (role === 'teacher') {
@@ -188,7 +188,7 @@ export function AppProvider({ children }) {
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
       const teacherUser = { ...teacher, role: 'teacher' }
       setCurrentUser(teacherUser)
-      sessionStorage.setItem('vsit_user', JSON.stringify(teacherUser))
+      localStorage.setItem('vsit_user', JSON.stringify(teacherUser))
       return { success: true }
     }
     if (role === 'student') {
@@ -200,7 +200,7 @@ export function AppProvider({ children }) {
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
       const studentUser = { ...student, role: 'student' }
       setCurrentUser(studentUser)
-      sessionStorage.setItem('vsit_user', JSON.stringify(studentUser))
+      localStorage.setItem('vsit_user', JSON.stringify(studentUser))
       return { success: true }
     }
     return { success: false, msg: 'Invalid credentials.' }
@@ -208,7 +208,7 @@ export function AppProvider({ children }) {
 
   const logout = () => {
     setCurrentUser(null)
-    sessionStorage.removeItem('vsit_user')
+    localStorage.removeItem('vsit_user')
   }
 
   // ── ADMIN CREDENTIALS ─────────────────────────────────────────────────────
@@ -223,7 +223,7 @@ export function AppProvider({ children }) {
     await setDoc(doc(db, 'config', 'admin'), updated)
     const updatedUser = { ...currentUser, name: updated.name, email: updated.email }
     setCurrentUser(updatedUser)
-    sessionStorage.setItem('vsit_user', JSON.stringify(updatedUser))
+    localStorage.setItem('vsit_user', JSON.stringify(updatedUser))
     return { success: true }
   }
 
