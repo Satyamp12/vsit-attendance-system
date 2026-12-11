@@ -38,10 +38,13 @@ const hodNav = [
 ]
 
 export default function Layout({ children }) {
-  const { currentUser, logout, notifications } = useApp()
+  const { currentUser, logout, notifications, deleteAdmin } = useApp()
   const location = useLocation()
   const navigate  = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deletePw, setDeletePw] = useState('')
+  const [deleteError, setDeleteError] = useState('')
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
 
   useEffect(() => {
@@ -61,6 +64,14 @@ export default function Layout({ children }) {
   const bottomNav = navItems.slice(0, 5)
 
   const handleLogout = () => { logout(); navigate('/login') }
+
+  const handleDeleteAdmin = async (e) => {
+    e.preventDefault()
+    setDeleteError('')
+    const result = await deleteAdmin(deletePw)
+    if (!result.success) { setDeleteError(result.msg); return }
+    navigate('/login')
+  }
 
   const roleColor = currentUser?.role === 'admin'   ? 'from-violet-600 to-purple-700'
     : currentUser?.role === 'teacher' ? 'from-blue-600 to-cyan-600'
@@ -117,6 +128,12 @@ export default function Layout({ children }) {
             className="flex items-center gap-3 w-full text-indigo-300 hover:text-white hover:bg-indigo-700 px-3 py-2 rounded-xl transition-all text-sm">
             <span>🚪</span><span>Logout</span>
           </button>
+          {currentUser?.role === 'admin' && (
+            <button onClick={() => { setShowDeleteConfirm(true); setDeletePw(''); setDeleteError('') }}
+              className="flex items-center gap-3 w-full text-red-400 hover:text-red-300 hover:bg-red-900 hover:bg-opacity-30 px-3 py-2 rounded-xl transition-all text-sm mt-1">
+              <span>🗑️</span><span>Delete Account</span>
+            </button>
+          )}
         </div>
       </aside>
       )}
@@ -247,12 +264,59 @@ export default function Layout({ children }) {
             </nav>
 
             {/* Logout */}
-            <div className="p-4 border-t border-indigo-700">
+            <div className="p-4 border-t border-indigo-700 space-y-2">
               <button onClick={handleLogout}
                 className="flex items-center gap-3 w-full bg-red-500 bg-opacity-20 hover:bg-opacity-30 text-red-300 px-4 py-3 rounded-xl transition-all">
                 <span>🚪</span><span className="text-sm font-medium">Logout</span>
               </button>
+              {currentUser?.role === 'admin' && (
+                <button onClick={() => { setDrawerOpen(false); setShowDeleteConfirm(true); setDeletePw(''); setDeleteError('') }}
+                  className="flex items-center gap-3 w-full bg-red-800 bg-opacity-30 hover:bg-opacity-50 text-red-300 px-4 py-3 rounded-xl transition-all">
+                  <span>🗑️</span><span className="text-sm font-medium">Delete Account</span>
+                </button>
+              )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════ DELETE ADMIN CONFIRM MODAL ══════════ */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-7">
+            <div className="text-center mb-5">
+              <div className="text-5xl mb-3">⚠️</div>
+              <h3 className="text-xl font-bold text-gray-800">Delete Admin Account?</h3>
+              <p className="text-sm text-gray-500 mt-2">
+                Yeh action admin account permanently delete kar dega. Baad mein dobara "Create Admin" karna hoga. Students, teachers aur sab data safe rahega.
+              </p>
+            </div>
+
+            <form onSubmit={handleDeleteAdmin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Confirm karne ke liye current password daalo *</label>
+                <input
+                  type="password"
+                  value={deletePw}
+                  onChange={e => { setDeletePw(e.target.value); setDeleteError('') }}
+                  autoComplete="off"
+                  className="w-full border-2 border-red-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  placeholder="Enter your current password"
+                />
+              </div>
+              {deleteError && <p className="text-red-500 text-sm bg-red-50 border border-red-200 rounded-xl px-3 py-2">⚠️ {deleteError}</p>}
+              <div className="flex gap-3 pt-1">
+                <button type="button"
+                  onClick={() => { setShowDeleteConfirm(false); setDeletePw(''); setDeleteError('') }}
+                  className="flex-1 border-2 border-gray-200 text-gray-600 py-3 rounded-xl font-semibold text-sm hover:bg-gray-50">
+                  Cancel
+                </button>
+                <button type="submit"
+                  className="flex-1 bg-red-500 hover:bg-red-600 text-white py-3 rounded-xl font-semibold text-sm transition-colors">
+                  🗑️ Delete Account
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

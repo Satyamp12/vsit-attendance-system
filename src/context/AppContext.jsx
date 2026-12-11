@@ -227,6 +227,17 @@ export function AppProvider({ children }) {
     return { success: true }
   }
 
+  // ── DELETE ADMIN ACCOUNT ─────────────────────────────────────────────────
+  const deleteAdmin = async (currentPassword) => {
+    if (currentPassword !== adminState.password) {
+      return { success: false, msg: 'Current password is incorrect.' }
+    }
+    await setDoc(doc(db, 'config', 'admin'), { created: false, name: '', email: '', password: '' })
+    setCurrentUser(null)
+    localStorage.removeItem('vsit_user')
+    return { success: true }
+  }
+
   // ── TEACHER PASSWORD ──────────────────────────────────────────────────────
   const adminSetTeacherPassword = async (teacherId, newPassword) => {
     await setDoc(doc(db, 'teacherPasswords', teacherId), { password: newPassword })
@@ -362,7 +373,7 @@ export function AppProvider({ children }) {
       adminCreated: adminState.created,
       createAdmin,
       adminProfile: { name: adminState.name, email: adminState.email, collegeId: COLLEGE_SECRET },
-      updateAdminCredentials,
+      updateAdminCredentials, deleteAdmin,
       teacherPasswords, adminSetTeacherPassword, teacherResetPassword,
       studentPasswords, adminSetStudentPassword, studentResetPassword,
       hods, addHod, updateHod, deleteHod,
