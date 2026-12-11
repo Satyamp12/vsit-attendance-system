@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 
 export default function AdminDashboard() {
-  const { students, teachers, classes, subjects, attendance, leaves, currentUser } = useApp()
+  const { students, teachers, classes, subjects, attendance, leaves, notices, currentUser } = useApp()
 
   const today = new Date().toISOString().split('T')[0]
   const todayAttendance = attendance.filter(a => a.date === today)
@@ -129,6 +129,51 @@ export default function AdminDashboard() {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Notice Board Quick View */}
+      <div className="bg-white rounded-2xl shadow-sm p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-bold text-gray-800">📢 Notice Board</h3>
+          <Link to="/notices" className="text-xs text-indigo-600 font-semibold hover:underline bg-indigo-50 px-3 py-1.5 rounded-lg">
+            + Add Notice
+          </Link>
+        </div>
+        {(!notices || notices.length === 0) ? (
+          <div className="text-center py-6 text-gray-400">
+            <div className="text-3xl mb-2">📭</div>
+            <p className="text-sm">No notices published yet</p>
+            <Link to="/notices" className="text-xs text-indigo-500 hover:underline mt-1 inline-block">Publish first notice →</Link>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {[...notices].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 3).map(n => (
+              <div key={n.id} className={`flex items-start gap-3 rounded-xl px-4 py-3 border-l-4 ${
+                n.priority === 'Urgent' ? 'bg-red-50 border-red-500'
+                : n.priority === 'High'  ? 'bg-orange-50 border-orange-400'
+                : 'bg-indigo-50 border-indigo-400'
+              }`}>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-gray-800 text-sm truncate">{n.title}</p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-xs text-gray-400">{n.date}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                      n.priority === 'Urgent' ? 'bg-red-100 text-red-700'
+                      : n.priority === 'High' ? 'bg-orange-100 text-orange-700'
+                      : 'bg-gray-100 text-gray-600'
+                    }`}>{n.priority}</span>
+                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">{n.category}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {notices.length > 3 && (
+              <Link to="/notices" className="block text-center text-xs text-indigo-500 hover:underline pt-1">
+                View all {notices.length} notices →
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

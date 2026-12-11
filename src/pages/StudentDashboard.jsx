@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 
 export default function StudentDashboard() {
-  const { currentUser, attendance, leaves, notifications, marks } = useApp()
+  const { currentUser, attendance, leaves, notifications, marks, notices } = useApp()
 
   const myAttendance = attendance.filter(a => a.studentId === currentUser?.id)
   const myMarks = marks.filter(m => m.studentId === currentUser?.id)
@@ -18,6 +18,17 @@ export default function StudentDashboard() {
 
   const today = new Date().toISOString().split('T')[0]
   const todayRecord = myAttendance.filter(a => a.date === today)
+
+  // Active notices for this student
+  const myNotices = (notices || []).filter(n => {
+    if (n.expiryDate && new Date(n.expiryDate) < new Date()) return false
+    if (n.targetRole && n.targetRole !== 'all' && n.targetRole !== 'student') return false
+    if (n.targetDept && n.targetDept !== currentUser?.department) return false
+    return true
+  }).sort((a, b) => {
+    const p = { Urgent: 0, High: 1, Normal: 2 }
+    return (p[a.priority] ?? 2) - (p[b.priority] ?? 2) || (b.createdAt || 0) - (a.createdAt || 0)
+  }).slice(0, 3) // show latest 3 on dashboard
 
   const recentAttendance = [...myAttendance].reverse().slice(0, 7)
 
@@ -149,27 +160,52 @@ export default function StudentDashboard() {
         )}
       </div>
 
-      {/* Exam Marks */}
+      {/* ── Notice Board ── */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
-        <h3 className="font-bold text-gray-800 mb-4">📝 My Exam Marks</h3>
-        {myMarks.length === 0 ? (
-          <p className="text-gray-400 text-sm text-center py-4">No marks recorded yet.</p>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-bold text-gray-800 flex items-center gap-2">
+            📢 Notice Board
+            {myNotices.filter(n => n.priority === 'Urgent').length > 0 && (
+              <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full font-bold animate-pulse">
+                🚨 Urgent
+              </span>
+            )}
+          </h3>
+          <Link to="/my-notices" className="text-xs text-indigo-600 font-semibold hover:underline">
+            View All →
+          </Link>
+        </div>
+
+        {myNotices.length === 0 ? (
+          <div className="text-center py-6 text-gray-400">
+            <div className="text-3xl mb-2">📭</div>
+            <p className="text-sm">No notices right now</p>
+          </div>
         ) : (
           <div className="space-y-2">
-            {myMarks.map(m => (
-              <div key={m.id} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">
-                <div>
-                  <p className="font-semibold text-gray-800 text-sm">{m.subject}</p>
-                  <p className="text-xs text-gray-400">{m.examType} • {m.date}</p>
+            {myNotices.map(n => (
+              <Link key={n.id} to="/my-notices"
+                className={`block rounded-xl px-4 py-3 border-l-4 hover:opacity-90 transition-all ${
+                  n.priority === 'Urgent' ? 'bg-red-50 border-red-500'
+                  : n.priority === 'High'  ? 'bg-orange-50 border-orange-400'
+                  : 'bg-indigo-50 border-indigo-400'
+                }`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                        n.priority === 'Urgent' ? 'bg-red-100 text-red-700'
+                        : n.priority === 'High'  ? 'bg-orange-100 text-orange-700'
+                        : 'bg-indigo-100 text-indigo-700'
+                      }`}>{n.category}</span>
+                    </div>
+                    <p className="font-semibold text-gray-800 text-sm truncate">{n.title}</p>
+                    <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{n.body}</p>
+                  </div>
+                  <span className="text-gray-300 text-lg shrink-0">›</span>
                 </div>
-                <div className="text-right">
-                  <span className={`font-black text-lg ${(m.marks / m.maxMarks) >= 0.75 ? 'text-green-600' : (m.marks / m.maxMarks) >= 0.5 ? 'text-yellow-600' : 'text-red-600'}`}>
-                    {m.marks}
-                  </span>
-                  <span className="text-xs text-gray-400">/{m.maxMarks}</span>
-                  <p className="text-xs text-gray-500">{Math.round((m.marks / m.maxMarks) * 100)}%</p>
-                </div>
-              </div>
+                <p className="text-xs text-gray-400 mt-1">📅 {n.date}</p>
+              </Link>
             ))}
           </div>
         )}

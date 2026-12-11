@@ -250,7 +250,7 @@ export default function Layout({ children }) {
           <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setDrawerOpen(false)} />
 
           {/* Drawer */}
-          <div className={`relative w-72 max-w-[85vw] bg-gradient-to-b from-indigo-900 to-indigo-800 h-full flex flex-col shadow-2xl`}>
+          <div className={`relative w-72 max-w-[85vw] bg-gradient-to-b from-indigo-900 to-indigo-800 h-full flex flex-col shadow-2xl overflow-hidden`}>
             {/* Header */}
             <div className="p-5 border-b border-indigo-700">
               <div className="flex items-center justify-between mb-4">
@@ -285,6 +285,12 @@ export default function Layout({ children }) {
                   <span className="text-sm flex-1">{item.label}</span>
                   {item.path === '/notifications' && unread > 0 && (
                     <span className="bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{unread}</span>
+                  )}
+                  {item.path === '/notices' && activeNotices.length > 0 && (
+                    <span className="bg-indigo-400 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{activeNotices.length}</span>
+                  )}
+                  {item.path === '/my-notices' && urgentNotices > 0 && (
+                    <span className="bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{urgentNotices}</span>
                   )}
                 </Link>
               ))}
