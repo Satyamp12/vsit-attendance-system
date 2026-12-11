@@ -6,7 +6,7 @@ const emptyTeacherForm = { name: '', teacherId: '', department: '', subject: '',
 
 export default function HODDashboard() {
   const {
-    currentUser, students, teachers, attendance, classes,
+    currentUser, students, teachers, attendance, classes, hods,
     addStudent, updateStudent, studentPasswords, adminSetStudentPassword,
     addTeacher, updateTeacher, teacherPasswords, adminSetTeacherPassword,
     lockStudent, unlockStudent,
@@ -14,6 +14,8 @@ export default function HODDashboard() {
   } = useApp()
 
   const dept = currentUser?.department
+  // HOD of this same department
+  const deptHod = Object.values(hods).find(h => h.department === dept)
 
   // ── Tab state ─────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState('teachers')
@@ -366,7 +368,12 @@ export default function HODDashboard() {
                   <select value={studentForm.assignedTeacherId} onChange={e => setStudentForm({...studentForm, assignedTeacherId: e.target.value})}
                     className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white">
                     <option value="">— None —</option>
-                    {deptTeachers.map(t => <option key={t.id} value={t.teacherId}>{t.name} ({t.teacherId})</option>)}
+                    {/* HOD of this department */}
+                    {deptHod && (
+                      <option value={deptHod.hodId}>🎓 {deptHod.name} — HOD ({deptHod.hodId})</option>
+                    )}
+                    {/* Teachers of this department */}
+                    {deptTeachers.map(t => <option key={t.id} value={t.teacherId}>👨‍🏫 {t.name} ({t.teacherId})</option>)}
                   </select>
                 </div>
                 <div>
@@ -509,7 +516,12 @@ export default function HODDashboard() {
                 <select value={assignTeacherId} onChange={e => setAssignTeacherId(e.target.value)}
                   className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white">
                   <option value="">— None —</option>
-                  {deptTeachers.map(t => <option key={t.id} value={t.teacherId}>{t.name} ({t.teacherId}) — {t.subject || 'No subject'}</option>)}
+                  {/* HOD of this department */}
+                  {deptHod && (
+                    <option value={deptHod.hodId}>🎓 {deptHod.name} — HOD ({deptHod.hodId})</option>
+                  )}
+                  {/* Teachers of this department */}
+                  {deptTeachers.map(t => <option key={t.id} value={t.teacherId}>👨‍🏫 {t.name} ({t.teacherId}) — {t.subject || 'No subject'}</option>)}
                 </select>
               </div>
               <div className="flex gap-3 pt-2">

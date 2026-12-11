@@ -4,7 +4,7 @@ import { useApp, DEPARTMENTS } from '../context/AppContext'
 const emptyForm = { name: '', rollNo: '', class: '', section: '', department: '', assignedTeacherId: '', email: '', phone: '', parentName: '', parentPhone: '' }
 
 export default function StudentManagement() {
-  const { students, classes, teachers, studentPasswords, addStudent, updateStudent, deleteStudent, adminSetStudentPassword, lockStudent, unlockStudent, marks, deleteMark } = useApp()
+  const { students, classes, teachers, hods, studentPasswords, addStudent, updateStudent, deleteStudent, adminSetStudentPassword, lockStudent, unlockStudent, marks, deleteMark } = useApp()
 
   const [search, setSearch]           = useState('')
   const [filterClass, setFilterClass] = useState('')
@@ -236,8 +236,13 @@ export default function StudentManagement() {
                   <select value={form.assignedTeacherId} onChange={e => setForm({...form, assignedTeacherId: e.target.value})}
                     className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <option value="">— None —</option>
+                    {/* HODs */}
+                    {Object.values(hods).filter(h => !form.department || h.department === form.department).map(h => (
+                      <option key={h.hodId} value={h.hodId}>🎓 {h.name} — HOD ({h.hodId})</option>
+                    ))}
+                    {/* Teachers */}
                     {teachers.filter(t => !form.department || t.department === form.department).map(t => (
-                      <option key={t.id} value={t.teacherId}>{t.name} ({t.teacherId})</option>
+                      <option key={t.id} value={t.teacherId}>👨‍🏫 {t.name} ({t.teacherId})</option>
                     ))}
                   </select>
                 </div>
