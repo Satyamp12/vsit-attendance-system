@@ -42,8 +42,15 @@ export default function FeeManagement() {
   // For each fee — get payment stats
   const getFeeStats = (fee) => {
     const classStudents = students.filter(s => s.class === fee.className && s.department === fee.department)
-    const paid = feePayments.filter(p => p.feeId === fee.id && p.status === 'Paid')
-    return { total: classStudents.length, paid: paid.length, pending: classStudents.length - paid.length }
+    const paid = feePayments.filter(p => p.feeId === fee.id && p.status === 'Verified')
+    const pending = feePayments.filter(p => p.feeId === fee.id && p.status === 'Pending Verification')
+    return {
+      total:   classStudents.length,
+      paid:    paid.length,
+      pending: pending.length,
+      unpaid:  classStudents.length - paid.length - pending.length,
+      collected: paid.reduce((sum, p) => sum + (p.amountPaid || 0), 0),
+    }
   }
 
   const getPaymentsForFee = (feeId) => feePayments.filter(p => p.feeId === feeId)
@@ -63,18 +70,22 @@ export default function FeeManagement() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-indigo-50 rounded-2xl p-4">
           <p className="text-2xl font-black text-indigo-700">{fees.length}</p>
           <p className="text-sm text-gray-500 mt-1">Fee Structures</p>
         </div>
         <div className="bg-green-50 rounded-2xl p-4">
-          <p className="text-2xl font-black text-green-700">{feePayments.filter(p => p.status === 'Paid').length}</p>
-          <p className="text-sm text-gray-500 mt-1">Payments Received</p>
+          <p className="text-2xl font-black text-green-700">{feePayments.filter(p => p.status === 'Verified').length}</p>
+          <p className="text-sm text-gray-500 mt-1">Payments Verified</p>
+        </div>
+        <div className="bg-yellow-50 rounded-2xl p-4">
+          <p className="text-2xl font-black text-yellow-700">{feePayments.filter(p => p.status === 'Pending Verification').length}</p>
+          <p className="text-sm text-gray-500 mt-1">Pending Verification</p>
         </div>
         <div className="bg-orange-50 rounded-2xl p-4">
           <p className="text-2xl font-black text-orange-700">
-            ₹{feePayments.filter(p => p.status === 'Paid').reduce((sum, p) => sum + (p.amountPaid || 0), 0).toLocaleString('en-IN')}
+            ₹{feePayments.filter(p => p.status === 'Verified').reduce((sum, p) => sum + (p.amountPaid || 0), 0).toLocaleString('en-IN')}
           </p>
           <p className="text-sm text-gray-500 mt-1">Total Collected</p>
         </div>
@@ -93,7 +104,7 @@ export default function FeeManagement() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wide">
-                  {['Class','Department','Total Fee','Due Date','Bank','Paid','Pending','Actions'].map(h =>
+                  {['Class','Department','Total Fee','Due Date','UPI','Verified','Pending','Collected','Actions'].map(h =>
                     <th key={h} className="px-4 py-3 text-left">{h}</th>)}
                 </tr>
               </thead>
@@ -113,13 +124,21 @@ export default function FeeManagement() {
                           {fee.dueDate}
                         </span>
                       </td>
-                      <td className="px-4 py-4 text-xs text-gray-500">{fee.bankName || '—'}{fee.upiId && <span className="ml-1 text-indigo-500 font-mono">📱</span>}</td>
+                      <td className="px-4 py-4 text-xs">
+                        {fee.upiId
+                          ? <span className="bg-indigo-50 text-indigo-600 px-2 py-1 rounded-lg font-mono">📱 UPI</span>
+                          : <span className="text-gray-400">—</span>}
+                      </td>
                       <td className="px-4 py-4">
                         <span className="text-green-700 font-bold">{stats.paid}</span>
                         <span className="text-gray-400 text-xs">/{stats.total}</span>
+                        {stats.pending > 0 && <span className="ml-1 text-yellow-500 text-xs">({stats.pending} pending)</span>}
                       </td>
                       <td className="px-4 py-4">
-                        <span className={`font-bold ${stats.pending > 0 ? 'text-orange-600' : 'text-green-600'}`}>{stats.pending}</span>
+                        <span className={`font-bold ${stats.unpaid > 0 ? 'text-orange-600' : 'text-green-600'}`}>{stats.unpaid}</span>
+                      </td>
+                      <td className="px-4 py-4 font-bold text-green-700 text-sm">
+                        ₹{stats.collected.toLocaleString('en-IN')}
                       </td>
                       <td className="px-4 py-4">
                         <div className="flex gap-1.5 flex-wrap">
