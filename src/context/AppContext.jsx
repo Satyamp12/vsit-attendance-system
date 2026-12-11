@@ -23,7 +23,13 @@ export const DEPARTMENTS = [
 ]
 
 export function AppProvider({ children }) {
-  const [currentUser, setCurrentUser]           = useState(null)
+  const [currentUser, setCurrentUser]           = useState(() => {
+    // Restore user from sessionStorage on refresh
+    try {
+      const saved = sessionStorage.getItem('vsit_user')
+      return saved ? JSON.parse(saved) : null
+    } catch { return null }
+  })
   const [loading, setLoading]                   = useState(true)
 
   // ── All state ─────────────────────────────────────────────────────────────
@@ -156,7 +162,9 @@ export function AppProvider({ children }) {
     if (role === 'admin') {
       if (!adminState.created) return { success: false, msg: 'Admin not set up yet.' }
       if (identifier === adminState.email && password === adminState.password) {
-        setCurrentUser({ name: adminState.name, role: 'admin', email: identifier })
+        const user = { name: adminState.name, role: 'admin', email: identifier }
+        setCurrentUser(user)
+        sessionStorage.setItem('vsit_user', JSON.stringify(user))
         return { success: true }
       }
       return { success: false, msg: 'Invalid admin credentials.' }
@@ -167,7 +175,9 @@ export function AppProvider({ children }) {
       const correctPw = hodPasswords[hod.hodId]
       if (!correctPw) return { success: false, msg: 'Password not set. Contact admin.' }
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
-      setCurrentUser({ ...hod, role: 'hod' })
+      const hodUser = { ...hod, role: 'hod' }
+      setCurrentUser(hodUser)
+      sessionStorage.setItem('vsit_user', JSON.stringify(hodUser))
       return { success: true }
     }
     if (role === 'teacher') {
@@ -176,7 +186,9 @@ export function AppProvider({ children }) {
       const correctPw = teacherPasswords[teacher.teacherId]
       if (!correctPw) return { success: false, msg: 'Password not set. Contact admin.' }
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
-      setCurrentUser({ ...teacher, role: 'teacher' })
+      const teacherUser = { ...teacher, role: 'teacher' }
+      setCurrentUser(teacherUser)
+      sessionStorage.setItem('vsit_user', JSON.stringify(teacherUser))
       return { success: true }
     }
     if (role === 'student') {
@@ -186,13 +198,18 @@ export function AppProvider({ children }) {
       const correctPw = studentPasswords[student.rollNo]
       if (!correctPw) return { success: false, msg: 'Password not set. Contact admin.' }
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
-      setCurrentUser({ ...student, role: 'student' })
+      const studentUser = { ...student, role: 'student' }
+      setCurrentUser(studentUser)
+      sessionStorage.setItem('vsit_user', JSON.stringify(studentUser))
       return { success: true }
     }
     return { success: false, msg: 'Invalid credentials.' }
   }
 
-  const logout = () => setCurrentUser(null)
+  const logout = () => {
+    setCurrentUser(null)
+    sessionStorage.removeItem('vsit_user')
+  }
 
   // ── ADMIN CREDENTIALS ─────────────────────────────────────────────────────
   const updateAdminCredentials = async (currentPassword, updates) => {
@@ -204,7 +221,9 @@ export function AppProvider({ children }) {
       password: updates.newPassword || adminState.password,
     }
     await setDoc(doc(db, 'config', 'admin'), updated)
-    setCurrentUser(prev => prev ? { ...prev, name: updated.name, email: updated.email } : prev)
+    const updatedUser = { ...currentUser, name: updated.name, email: updated.email }
+    setCurrentUser(updatedUser)
+    sessionStorage.setItem('vsit_user', JSON.stringify(updatedUser))
     return { success: true }
   }
 
