@@ -42,7 +42,6 @@ const hodNav = [
   { path: '/my-notices', label: 'Notices',   icon: '📢' },
   { path: '/profile',    label: 'Profile',   icon: '👤' },
 ]
-]
 
 export default function Layout({ children }) {
   const { currentUser, logout, notifications, notices, deleteAdmin } = useApp()
@@ -272,7 +271,7 @@ export default function Layout({ children }) {
             </div>
 
             {/* Nav links */}
-            <nav className="flex-1 py-3 overflow-y-auto">
+            <nav className="flex-1 py-3 overflow-y-auto overscroll-contain" style={{maxHeight: 'calc(100vh - 180px)'}}>
               {navItems.map(item => (
                 <Link key={item.path} to={item.path}
                   onClick={() => setDrawerOpen(false)}
