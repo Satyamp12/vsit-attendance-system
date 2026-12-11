@@ -1,0 +1,108 @@
+import React from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AppProvider, useApp } from './context/AppContext'
+import LoginPage from './pages/LoginPage'
+import AdminDashboard from './pages/AdminDashboard'
+import StudentManagement from './pages/StudentManagement'
+import TeacherManagement from './pages/TeacherManagement'
+import HODManagement from './pages/HODManagement'
+import HODDashboard from './pages/HODDashboard'
+import ClassManagement from './pages/ClassManagement'
+import SubjectManagement from './pages/SubjectManagement'
+import AttendanceMarking from './pages/AttendanceMarking'
+import AttendanceReports from './pages/AttendanceReports'
+import StudentDashboard from './pages/StudentDashboard'
+import LeaveManagement from './pages/LeaveManagement'
+import Notifications from './pages/Notifications'
+import ProfileSettings from './pages/ProfileSettings'
+import Layout from './components/Layout'
+
+function ProtectedRoute({ children, roles }) {
+  const { currentUser } = useApp()
+  if (!currentUser) return <Navigate to="/login" replace />
+  if (roles && !roles.includes(currentUser.role)) return <Navigate to="/" replace />
+  return children
+}
+
+function AppRoutes() {
+  const { currentUser } = useApp()
+
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/login" element={currentUser ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/dashboard" element={
+        <ProtectedRoute>
+          <Layout>
+            {currentUser?.role === 'student'
+              ? <StudentDashboard />
+              : currentUser?.role === 'hod'
+              ? <HODDashboard />
+              : <AdminDashboard />}
+          </Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/students" element={
+        <ProtectedRoute roles={['admin', 'teacher']}>
+          <Layout><StudentManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/teachers" element={
+        <ProtectedRoute roles={['admin']}>
+          <Layout><TeacherManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/hods" element={
+        <ProtectedRoute roles={['admin']}>
+          <Layout><HODManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/classes" element={
+        <ProtectedRoute roles={['admin']}>
+          <Layout><ClassManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/subjects" element={
+        <ProtectedRoute roles={['admin', 'teacher']}>
+          <Layout><SubjectManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/attendance" element={
+        <ProtectedRoute roles={['admin', 'teacher']}>
+          <Layout><AttendanceMarking /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/reports" element={
+        <ProtectedRoute>
+          <Layout><AttendanceReports /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/leaves" element={
+        <ProtectedRoute>
+          <Layout><LeaveManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/notifications" element={
+        <ProtectedRoute>
+          <Layout><Notifications /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/profile" element={
+        <ProtectedRoute>
+          <Layout><ProfileSettings /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
+  )
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AppProvider>
+  )
+}
