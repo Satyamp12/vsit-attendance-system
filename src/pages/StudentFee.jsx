@@ -1,7 +1,252 @@
 import React, { useState, useEffect } from 'react'
 import { useApp } from '../context/AppContext'
+import jsPDF from 'jspdf'
 
-// UPI QR — amount change hote hi naya URL banta hai
+// ── Number to Words (Indian) ──────────────────────────────────────────────────
+function numberToWords(num) {
+  const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
+    'Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen']
+  const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety']
+  if (num === 0) return 'Zero'
+  const convert = (n) => {
+    if (n < 20)   return ones[n]
+    if (n < 100)  return tens[Math.floor(n/10)] + (n%10 ? ' ' + ones[n%10] : '')
+    if (n < 1000) return ones[Math.floor(n/100)] + ' Hundred' + (n%100 ? ' ' + convert(n%100) : '')
+    if (n < 100000) return convert(Math.floor(n/1000)) + ' Thousand' + (n%1000 ? ' ' + convert(n%1000) : '')
+    if (n < 10000000) return convert(Math.floor(n/100000)) + ' Lakh' + (n%100000 ? ' ' + convert(n%100000) : '')
+    return convert(Math.floor(n/10000000)) + ' Crore' + (n%10000000 ? ' ' + convert(n%10000000) : '')
+  }
+  return convert(Math.floor(num)) + ' Rupees Only'
+}
+
+// ── Generate unique receipt number ───────────────────────────────────────────
+function genReceiptNo(paymentId) {
+  const id = paymentId?.slice(-6)?.toUpperCase() || Math.random().toString(36).slice(-6).toUpperCase()
+  return `VSIT/FEE/${new Date().getFullYear()}/${id}`
+}
+
+// ── Generate PDF Receipt ──────────────────────────────────────────────────────
+function generateReceiptPDF(payment, student, fee) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const W = 210, margin = 15
+  let y = margin
+
+  // ── Border ──
+  doc.setDrawColor(63, 70, 229)
+  doc.setLineWidth(0.8)
+  doc.rect(10, 10, W - 20, 277)
+  doc.setLineWidth(0.3)
+  doc.rect(12, 12, W - 24, 273)
+
+  // ── Header background ──
+  doc.setFillColor(63, 70, 229)
+  doc.rect(10, 10, W - 20, 32, 'F')
+
+  // ── College Name ──
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(16)
+  doc.setFont('helvetica', 'bold')
+  doc.text('VIRENDRA SWAROOP INSTITUTE OF TECHNOLOGY', W/2, y + 8, { align: 'center' })
+
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'normal')
+  doc.text('Affiliated to Dr. A.P.J. Abdul Kalam Technical University, Lucknow', W/2, y + 15, { align: 'center' })
+  doc.text('Kanpur, Uttar Pradesh — 208024  |  vsit.edu.in', W/2, y + 21, { align: 'center' })
+
+  // ── Receipt Title ──
+  doc.setFillColor(240, 240, 255)
+  doc.rect(10, 42, W - 20, 10, 'F')
+  doc.setTextColor(63, 70, 229)
+  doc.setFontSize(13)
+  doc.setFont('helvetica', 'bold')
+  doc.text('FEE PAYMENT RECEIPT', W/2, 49, { align: 'center' })
+
+  y = 58
+
+  // ── Receipt No & Date row ──
+  doc.setTextColor(40, 40, 40)
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'bold')
+  doc.text(`Receipt No: ${genReceiptNo(payment.id)}`, margin, y)
+  doc.text(`Date: ${payment.utrDate || payment.paidOn}`, W - margin, y, { align: 'right' })
+
+  doc.setDrawColor(200, 200, 220)
+  doc.setLineWidth(0.3)
+  doc.line(margin, y + 3, W - margin, y + 3)
+  y += 10
+
+  // ── Section: Student Details ──
+  const drawSection = (title, fields, startY) => {
+    doc.setFillColor(243, 244, 255)
+    doc.rect(margin, startY, W - 2*margin, 7, 'F')
+    doc.setTextColor(63, 70, 229)
+    doc.setFontSize(9)
+    doc.setFont('helvetica', 'bold')
+    doc.text(title, margin + 2, startY + 5)
+    let cy = startY + 11
+    fields.forEach(([label, value], i) => {
+      const col = i % 2
+      const x = col === 0 ? margin + 2 : W/2 + 5
+      doc.setTextColor(100, 100, 120)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.text(label + ':', x, cy)
+      doc.setTextColor(30, 30, 30)
+      doc.setFont('helvetica', 'bold')
+      doc.text(String(value || '—'), x + 32, cy)
+      if (col === 1) cy += 7
+    })
+    return cy + 4
+  }
+
+  y = drawSection('STUDENT INFORMATION', [
+    ['Student Name',  student?.name || payment.studentName],
+    ['Roll Number',   student?.rollNo || payment.rollNo],
+    ['Father\'s Name', student?.parentName || '—'],
+    ['Class',         payment.className],
+    ['Department',    payment.department],
+    ['Session',       `${new Date().getFullYear()}-${new Date().getFullYear()+1}`],
+  ], y)
+
+  y = drawSection('FEE DETAILS', [
+    ['Fee Type',    fee?.description || 'Tuition Fee'],
+    ['Fee Period',  `Academic Year ${new Date().getFullYear()}-${new Date().getFullYear()+1}`],
+    ['Total Fee',   `Rs. ${Number(fee?.totalAmount || 0).toLocaleString('en-IN')}`],
+    ['Due Date',    fee?.dueDate || '—'],
+    ['Previously Paid', 'Rs. 0'],
+    ['This Payment', `Rs. ${Number(payment.amountPaid).toLocaleString('en-IN')}`],
+  ], y)
+
+  // ── Fee Breakup Table ──
+  doc.setFillColor(243, 244, 255)
+  doc.rect(margin, y, W - 2*margin, 7, 'F')
+  doc.setTextColor(63, 70, 229)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.text('FEE BREAKUP', margin + 2, y + 5)
+  y += 10
+
+  const breakupItems = [
+    ['Tuition Fee',    Math.round(Number(payment.amountPaid) * 0.70)],
+    ['Exam Fee',       Math.round(Number(payment.amountPaid) * 0.10)],
+    ['Library Fee',    Math.round(Number(payment.amountPaid) * 0.07)],
+    ['Lab Fee',        Math.round(Number(payment.amountPaid) * 0.07)],
+    ['Development Fee',Math.round(Number(payment.amountPaid) * 0.06)],
+  ]
+
+  // Table header
+  doc.setFillColor(63, 70, 229)
+  doc.rect(margin, y, W - 2*margin, 7, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.text('Sr.', margin + 3, y + 5)
+  doc.text('Fee Component', margin + 15, y + 5)
+  doc.text('Amount (Rs.)', W - margin - 2, y + 5, { align: 'right' })
+  y += 7
+
+  breakupItems.forEach((item, idx) => {
+    doc.setFillColor(idx % 2 === 0 ? 250 : 243, idx % 2 === 0 ? 250 : 244, idx % 2 === 0 ? 250 : 255)
+    doc.rect(margin, y, W - 2*margin, 7, 'F')
+    doc.setTextColor(40, 40, 40)
+    doc.setFont('helvetica', 'normal')
+    doc.text(String(idx + 1), margin + 3, y + 5)
+    doc.text(item[0], margin + 15, y + 5)
+    doc.text(item[1].toLocaleString('en-IN'), W - margin - 2, y + 5, { align: 'right' })
+    y += 7
+  })
+
+  // Total row
+  doc.setFillColor(63, 70, 229)
+  doc.rect(margin, y, W - 2*margin, 8, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.text('TOTAL AMOUNT PAID', margin + 15, y + 5.5)
+  doc.text(`Rs. ${Number(payment.amountPaid).toLocaleString('en-IN')}`, W - margin - 2, y + 5.5, { align: 'right' })
+  y += 12
+
+  // Amount in words
+  doc.setTextColor(40, 40, 40)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8.5)
+  doc.text('Amount in Words:', margin, y)
+  doc.setFont('helvetica', 'normal')
+  doc.text(numberToWords(Number(payment.amountPaid)), margin + 35, y)
+  y += 8
+
+  // ── Payment Info ──
+  doc.setFillColor(243, 244, 255)
+  doc.rect(margin, y, W - 2*margin, 7, 'F')
+  doc.setTextColor(63, 70, 229)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.text('PAYMENT INFORMATION', margin + 2, y + 5)
+  y += 10
+
+  const payInfo = [
+    ['Payment Mode',   'UPI / Online Transfer'],
+    ['UTR / Ref No.',  payment.utrNumber || '—'],
+    ['Payment Date',   payment.utrDate || payment.paidOn],
+    ['Status',         payment.status],
+  ]
+  payInfo.forEach(([label, value], i) => {
+    const col = i % 2
+    const x = col === 0 ? margin + 2 : W/2 + 5
+    doc.setTextColor(100, 100, 120)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.text(label + ':', x, y)
+    doc.setTextColor(30, 30, 30)
+    doc.setFont('helvetica', 'bold')
+    doc.text(String(value || '—'), x + 32, y)
+    if (col === 1) y += 7
+  })
+  y += 8
+
+  // ── Status Stamp ──
+  if (payment.status === 'Verified') {
+    doc.setDrawColor(34, 197, 94)
+    doc.setLineWidth(1.5)
+    doc.setTextColor(34, 197, 94)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(18)
+    doc.text('✓ VERIFIED', W - margin - 10, y - 10, { align: 'right' })
+  }
+
+  // ── Signature Section ──
+  y += 5
+  doc.setDrawColor(200, 200, 220)
+  doc.line(margin, y, W - margin, y)
+  y += 10
+
+  doc.setTextColor(40, 40, 40)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.text('Student Signature', margin + 15, y + 15, { align: 'center' })
+  doc.text('Cashier / Accounts Officer', W/2, y + 15, { align: 'center' })
+  doc.text('Principal / Authorized Signatory', W - margin - 15, y + 15, { align: 'right' })
+
+  doc.line(margin + 2, y + 12, margin + 30, y + 12)
+  doc.line(W/2 - 20, y + 12, W/2 + 20, y + 12)
+  doc.line(W - margin - 32, y + 12, W - margin - 2, y + 12)
+
+  y += 25
+
+  // ── Footer ──
+  doc.setFillColor(63, 70, 229)
+  doc.rect(10, 275, W - 20, 12, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(7.5)
+  doc.setFont('helvetica', 'normal')
+  doc.text('This is a computer-generated receipt. No physical signature required if digitally verified.', W/2, 282, { align: 'center' })
+
+  // Save
+  const filename = `VSIT_Fee_Receipt_${payment.rollNo}_${payment.utrDate || payment.paidOn}.pdf`
+  doc.save(filename)
+}
+
+// ── UPI QR URL ────────────────────────────────────────────────────────────────
 function getUpiQrUrl(upiId, name, amount) {
   const upiString = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(name)}&am=${amount}&cu=INR&tn=${encodeURIComponent('VSIT Fee Payment')}`
   return `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiString)}`
@@ -38,6 +283,9 @@ export default function StudentFee() {
   const [utrNumber, setUtrNumber] = useState('')
   const [utrDate, setUtrDate]     = useState(new Date().toISOString().split('T')[0])
   const [utrError, setUtrError]   = useState('')
+
+  // ── Receipt ──────────────────────────────────────────────────────────────
+  const [showReceiptList, setShowReceiptList] = useState(false)
 
   // Regenerate QR whenever payAmount changes (step=qr)
   useEffect(() => {
@@ -232,17 +480,25 @@ export default function StudentFee() {
         </div>
       )}
 
-      {/* Payment History */}
+      {/* Payment History + Receipt Generator */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
-        <h3 className="font-bold text-gray-700 mb-4">🧾 Payment History</h3>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-bold text-gray-700">🧾 Payment History & Receipts</h3>
+          {myPayments.filter(p => p.status === 'Verified').length > 0 && (
+            <button onClick={() => setShowReceiptList(true)}
+              className="flex items-center gap-1.5 bg-indigo-600 text-white text-xs px-3 py-2 rounded-xl font-semibold hover:bg-indigo-700 transition-colors">
+              🧾 Download Receipt
+            </button>
+          )}
+        </div>
         {myPayments.length === 0 ? (
           <p className="text-gray-400 text-sm text-center py-4">No payments yet.</p>
         ) : (
           <div className="space-y-2">
             {myPayments.map(p => (
               <div key={p.id} className={`border rounded-xl px-4 py-3 ${
-                p.status === 'Verified'             ? 'bg-green-50 border-green-100'
-                : p.status === 'Rejected'           ? 'bg-red-50 border-red-100'
+                p.status === 'Verified'   ? 'bg-green-50 border-green-100'
+                : p.status === 'Rejected' ? 'bg-red-50 border-red-100'
                 : 'bg-yellow-50 border-yellow-100'
               }`}>
                 <div className="flex items-start justify-between">
@@ -252,13 +508,22 @@ export default function StudentFee() {
                     {p.utrNumber && <p className="text-xs font-mono font-semibold text-gray-700 mt-0.5">UTR: {p.utrNumber}</p>}
                     {p.utrDate   && <p className="text-xs text-gray-400">Payment Date: {p.utrDate}</p>}
                   </div>
-                  <span className={`text-xs px-2.5 py-1 rounded-full font-bold whitespace-nowrap ${
-                    p.status === 'Verified'  ? 'bg-green-100 text-green-700'
-                    : p.status === 'Rejected' ? 'bg-red-100 text-red-600'
-                    : 'bg-yellow-100 text-yellow-700'
-                  }`}>
-                    {p.status === 'Verified' ? '✅ Verified' : p.status === 'Rejected' ? '❌ Rejected' : '⏳ Pending'}
-                  </span>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span className={`text-xs px-2.5 py-1 rounded-full font-bold whitespace-nowrap ${
+                      p.status === 'Verified'   ? 'bg-green-100 text-green-700'
+                      : p.status === 'Rejected' ? 'bg-red-100 text-red-600'
+                      : 'bg-yellow-100 text-yellow-700'
+                    }`}>
+                      {p.status === 'Verified' ? '✅ Verified' : p.status === 'Rejected' ? '❌ Rejected' : '⏳ Pending'}
+                    </span>
+                    {p.status === 'Verified' && (
+                      <button
+                        onClick={() => generateReceiptPDF(p, currentUser, myFee)}
+                        className="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1">
+                        ⬇️ Receipt
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {p.status === 'Rejected' && (
                   <p className="text-xs text-red-500 mt-1.5">❗ Rejected by admin. Please re-submit with correct UTR.</p>
@@ -268,6 +533,36 @@ export default function StudentFee() {
           </div>
         )}
       </div>
+
+      {/* ══ Receipt List Modal ══ */}
+      {showReceiptList && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-7">
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-lg font-bold text-gray-800">🧾 Download Receipt</h3>
+              <button onClick={() => setShowReceiptList(false)} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+            </div>
+            <p className="text-sm text-gray-500 mb-4">Select a verified payment to download its receipt:</p>
+            <div className="space-y-2">
+              {myPayments.filter(p => p.status === 'Verified').map(p => (
+                <button key={p.id}
+                  onClick={() => { generateReceiptPDF(p, currentUser, myFee); setShowReceiptList(false) }}
+                  className="w-full flex items-center justify-between bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 rounded-xl px-4 py-3 transition-colors text-left">
+                  <div>
+                    <p className="font-bold text-indigo-800">₹{Number(p.amountPaid).toLocaleString('en-IN')}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">{p.utrDate || p.paidOn} • UTR: {p.utrNumber || '—'}</p>
+                  </div>
+                  <span className="text-indigo-600 font-bold text-sm">⬇️ PDF</span>
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setShowReceiptList(false)}
+              className="mt-4 w-full border border-gray-200 text-gray-600 py-2.5 rounded-xl font-medium text-sm hover:bg-gray-50">
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ══════════════ PAYMENT MODAL ══════════════ */}
       {showModal && (
