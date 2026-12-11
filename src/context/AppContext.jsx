@@ -46,8 +46,9 @@ export function AppProvider({ children }) {
   const [leaves, setLeaves]                     = useState([])
   const [notifications, setNotifications]       = useState([])
   const [marks, setMarks]                       = useState([])
-  const [fees, setFees]                         = useState([])   // class fee structures set by admin
-  const [feePayments, setFeePayments]           = useState([])   // per-student payment records
+  const [fees, setFees]                         = useState([])
+  const [feePayments, setFeePayments]           = useState([])
+  const [notices, setNotices]                   = useState([])
   // ── Load all data from Firestore on mount ─────────────────────────────────
   useEffect(() => {
     const unsubs = []
@@ -154,6 +155,12 @@ export function AppProvider({ children }) {
       setFeePayments(snap.docs.map(d => ({ ...d.data(), id: d.id })))
     })
     unsubs.push(u14)
+
+    // Notices (admin board)
+    const u15 = onSnapshot(collection(db, 'notices'), snap => {
+      setNotices(snap.docs.map(d => ({ ...d.data(), id: d.id })))
+    })
+    unsubs.push(u15)
 
     // Note: setLoading(false) is now called inside admin onSnapshot above
     return () => unsubs.forEach(u => u())
@@ -382,6 +389,12 @@ export function AppProvider({ children }) {
   const getStudentFeePayments = (studentId) =>
     feePayments.filter(p => p.studentId === studentId)
 
+  // ── NOTICES ───────────────────────────────────────────────────────────────
+  // notice: { title, body, category, targetRole, targetDept, priority, date, createdBy }
+  const addNotice    = async (notice) => await addDoc(collection(db, 'notices'), { ...notice, date: today, createdAt: Date.now() })
+  const updateNotice = async (id, data) => await updateDoc(doc(db, 'notices', id), data)
+  const deleteNotice = async (id) => await deleteDoc(doc(db, 'notices', id))
+
   // ── Loading screen ────────────────────────────────────────────────────────
   if (loading) {
     return (
@@ -415,6 +428,7 @@ export function AppProvider({ children }) {
       marks, addMark, updateMark, deleteMark, getStudentMarks,
       fees, addFee, updateFee, deleteFee, getStudentFee,
       feePayments, recordFeePayment, updateFeePayment, getStudentFeePayments,
+      notices, addNotice, updateNotice, deleteNotice,
       students,  addStudent,  updateStudent,  deleteStudent,
       teachers,  addTeacher,  updateTeacher,  deleteTeacher,
       classes,   addClass,    updateClass,    deleteClass,

@@ -12,12 +12,14 @@ const adminNav = [
   { path: '/attendance',    label: 'Attendance',  icon: '✅' },
   { path: '/reports',       label: 'Reports',     icon: '📊' },
   { path: '/fees',          label: 'Fees',        icon: '💰' },
+  { path: '/notices',       label: 'Notice Board',icon: '📢' },
   { path: '/leaves',        label: 'Leaves',      icon: '📝' },
   { path: '/notifications', label: 'Alerts',      icon: '🔔' },
   { path: '/profile',       label: 'Profile',     icon: '👤' },
 ]
 const teacherNav = [
   { path: '/dashboard',     label: 'Dashboard',   icon: '🏠' },
+  { path: '/my-notices',    label: 'Notices',     icon: '📢' },
   { path: '/students',      label: 'Students',    icon: '👨‍🎓' },
   { path: '/subjects',      label: 'Subjects',    icon: '📚' },
   { path: '/attendance',    label: 'Attendance',  icon: '✅' },
@@ -28,6 +30,7 @@ const teacherNav = [
 ]
 const studentNav = [
   { path: '/dashboard',     label: 'Home',        icon: '🏠' },
+  { path: '/my-notices',    label: 'Notices',     icon: '📢' },
   { path: '/my-fee',        label: 'Fee',         icon: '💰' },
   { path: '/reports',       label: 'Attendance',  icon: '📊' },
   { path: '/leaves',        label: 'Leave',       icon: '📝' },
@@ -35,18 +38,33 @@ const studentNav = [
   { path: '/profile',       label: 'Profile',     icon: '👤' },
 ]
 const hodNav = [
-  { path: '/dashboard',     label: 'Dashboard',   icon: '🏠' },
-  { path: '/profile',       label: 'Profile',     icon: '👤' },
+  { path: '/dashboard',  label: 'Dashboard', icon: '🏠' },
+  { path: '/my-notices', label: 'Notices',   icon: '📢' },
+  { path: '/profile',    label: 'Profile',   icon: '👤' },
+]
 ]
 
 export default function Layout({ children }) {
-  const { currentUser, logout, notifications, deleteAdmin } = useApp()
+  const { currentUser, logout, notifications, notices, deleteAdmin } = useApp()
   const location = useLocation()
   const navigate  = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deletePw, setDeletePw] = useState('')
   const [deleteError, setDeleteError] = useState('')
+
+  const unread = notifications.filter(n => !n.read).length
+
+  // Active notices for current user
+  const role = currentUser?.role
+  const dept = currentUser?.department
+  const activeNotices = (notices || []).filter(n => {
+    if (n.expiryDate && new Date(n.expiryDate) < new Date()) return false
+    if (n.targetRole && n.targetRole !== 'all' && n.targetRole !== role) return false
+    if (n.targetDept && n.targetDept !== dept) return false
+    return true
+  })
+  const urgentNotices = activeNotices.filter(n => n.priority === 'Urgent').length
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
 
   useEffect(() => {
@@ -54,8 +72,6 @@ export default function Layout({ children }) {
     window.addEventListener('resize', handler)
     return () => window.removeEventListener('resize', handler)
   }, [])
-
-  const unread = notifications.filter(n => !n.read).length
 
   const navItems = currentUser?.role === 'admin'   ? adminNav
     : currentUser?.role === 'teacher' ? teacherNav
@@ -168,6 +184,15 @@ export default function Layout({ children }) {
                 <span className="absolute -top-1 -right-1 bg-yellow-400 text-gray-900 text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">{unread}</span>
               )}
             </Link>
+            {/* Notice bell for non-admin roles */}
+            {currentUser?.role !== 'admin' && (
+              <Link to="/my-notices" className="relative">
+                <span className="text-xl">📢</span>
+                {urgentNotices > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">{urgentNotices}</span>
+                )}
+              </Link>
+            )}
             <Link to="/profile">
               <div className="w-8 h-8 rounded-full bg-white bg-opacity-20 flex items-center justify-center font-bold text-sm border-2 border-white border-opacity-40">
                 {currentUser?.name?.charAt(0)}

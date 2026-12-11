@@ -7,6 +7,8 @@ import StudentManagement from './pages/StudentManagement'
 import TeacherManagement from './pages/TeacherManagement'
 import FeeManagement from './pages/FeeManagement'
 import StudentFee from './pages/StudentFee'
+import NoticeBoard from './pages/NoticeBoard'
+import StudentNotices from './pages/StudentNotices'
 import HODManagement from './pages/HODManagement'
 import HODDashboard from './pages/HODDashboard'
 import ClassManagement from './pages/ClassManagement'
@@ -64,9 +66,19 @@ function AppRoutes() {
           <Layout><FeeManagement /></Layout>
         </ProtectedRoute>
       } />
+      <Route path="/notices" element={
+        <ProtectedRoute roles={['admin']}>
+          <Layout><NoticeBoard /></Layout>
+        </ProtectedRoute>
+      } />
       <Route path="/my-fee" element={
         <ProtectedRoute roles={['student']}>
           <Layout><StudentFee /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/my-notices" element={
+        <ProtectedRoute roles={['student','teacher','hod']}>
+          <Layout><StudentNotices /></Layout>
         </ProtectedRoute>
       } />
       <Route path="/classes" element={
