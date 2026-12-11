@@ -5,6 +5,8 @@ import LoginPage from './pages/LoginPage'
 import AdminDashboard from './pages/AdminDashboard'
 import StudentManagement from './pages/StudentManagement'
 import TeacherManagement from './pages/TeacherManagement'
+import FeeManagement from './pages/FeeManagement'
+import StudentFee from './pages/StudentFee'
 import HODManagement from './pages/HODManagement'
 import HODDashboard from './pages/HODDashboard'
 import ClassManagement from './pages/ClassManagement'
@@ -55,6 +57,16 @@ function AppRoutes() {
       <Route path="/hods" element={
         <ProtectedRoute roles={['admin']}>
           <Layout><HODManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/fees" element={
+        <ProtectedRoute roles={['admin']}>
+          <Layout><FeeManagement /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/my-fee" element={
+        <ProtectedRoute roles={['student']}>
+          <Layout><StudentFee /></Layout>
         </ProtectedRoute>
       } />
       <Route path="/classes" element={

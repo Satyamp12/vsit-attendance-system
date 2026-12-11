@@ -46,7 +46,8 @@ export function AppProvider({ children }) {
   const [leaves, setLeaves]                     = useState([])
   const [notifications, setNotifications]       = useState([])
   const [marks, setMarks]                       = useState([])
-
+  const [fees, setFees]                         = useState([])   // class fee structures set by admin
+  const [feePayments, setFeePayments]           = useState([])   // per-student payment records
   // ── Load all data from Firestore on mount ─────────────────────────────────
   useEffect(() => {
     const unsubs = []
@@ -141,6 +142,18 @@ export function AppProvider({ children }) {
       setMarks(snap.docs.map(d => ({ ...d.data(), id: d.id })))
     })
     unsubs.push(u12)
+
+    // Fees (class-wise structure set by admin)
+    const u13 = onSnapshot(collection(db, 'fees'), snap => {
+      setFees(snap.docs.map(d => ({ ...d.data(), id: d.id })))
+    })
+    unsubs.push(u13)
+
+    // Fee Payments (per student)
+    const u14 = onSnapshot(collection(db, 'feePayments'), snap => {
+      setFeePayments(snap.docs.map(d => ({ ...d.data(), id: d.id })))
+    })
+    unsubs.push(u14)
 
     // Note: setLoading(false) is now called inside admin onSnapshot above
     return () => unsubs.forEach(u => u())
@@ -349,6 +362,26 @@ export function AppProvider({ children }) {
   const deleteMark = async (id)        => await deleteDoc(doc(db, 'marks', id))
   const getStudentMarks = (studentId)  => marks.filter(m => m.studentId === studentId)
 
+  // ── FEES ──────────────────────────────────────────────────────────────────
+  // fee structure: { className, department, totalAmount, dueDate, accountNo, ifscCode, description }
+  const addFee    = async (fee)      => await addDoc(collection(db, 'fees'), { ...fee, createdAt: today })
+  const updateFee = async (id, data) => await updateDoc(doc(db, 'fees', id), data)
+  const deleteFee = async (id)       => await deleteDoc(doc(db, 'fees', id))
+
+  // Get fee structure for a student (match by class + department)
+  const getStudentFee = (className, department) =>
+    fees.find(f => f.className === className && f.department === department) || null
+
+  // feePayments: { studentId, rollNo, feeId, amountPaid, paidOn, status, transactionId }
+  const recordFeePayment = async (payment) =>
+    await addDoc(collection(db, 'feePayments'), { ...payment, paidOn: today })
+
+  const updateFeePayment = async (id, data) =>
+    await updateDoc(doc(db, 'feePayments', id), data)
+
+  const getStudentFeePayments = (studentId) =>
+    feePayments.filter(p => p.studentId === studentId)
+
   // ── Loading screen ────────────────────────────────────────────────────────
   if (loading) {
     return (
@@ -380,6 +413,8 @@ export function AppProvider({ children }) {
       hodPasswords, adminSetHodPassword, hodResetPassword,
       lockStudent, unlockStudent,
       marks, addMark, updateMark, deleteMark, getStudentMarks,
+      fees, addFee, updateFee, deleteFee, getStudentFee,
+      feePayments, recordFeePayment, updateFeePayment, getStudentFeePayments,
       students,  addStudent,  updateStudent,  deleteStudent,
       teachers,  addTeacher,  updateTeacher,  deleteTeacher,
       classes,   addClass,    updateClass,    deleteClass,

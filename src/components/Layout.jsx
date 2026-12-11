@@ -11,6 +11,7 @@ const adminNav = [
   { path: '/subjects',      label: 'Subjects',    icon: '📚' },
   { path: '/attendance',    label: 'Attendance',  icon: '✅' },
   { path: '/reports',       label: 'Reports',     icon: '📊' },
+  { path: '/fees',          label: 'Fees',        icon: '💰' },
   { path: '/leaves',        label: 'Leaves',      icon: '📝' },
   { path: '/notifications', label: 'Alerts',      icon: '🔔' },
   { path: '/profile',       label: 'Profile',     icon: '👤' },
@@ -27,6 +28,7 @@ const teacherNav = [
 ]
 const studentNav = [
   { path: '/dashboard',     label: 'Home',        icon: '🏠' },
+  { path: '/my-fee',        label: 'Fee',         icon: '💰' },
   { path: '/reports',       label: 'Attendance',  icon: '📊' },
   { path: '/leaves',        label: 'Leave',       icon: '📝' },
   { path: '/notifications', label: 'Alerts',      icon: '🔔' },
