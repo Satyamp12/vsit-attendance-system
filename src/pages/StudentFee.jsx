@@ -383,12 +383,34 @@ export default function StudentFee() {
                       <p className="font-bold text-gray-800 text-base">{myFee.bankName || 'VSIT Fee Account'}</p>
                     </div>
 
-                    <div className="bg-blue-50 rounded-xl px-4 py-3 mb-5 text-left text-xs text-blue-700 space-y-1">
+                    <div className="bg-blue-50 rounded-xl px-4 py-3 mb-4 text-left text-xs text-blue-700 space-y-1">
                       <p className="font-semibold mb-1">How to pay:</p>
-                      <p>1. Open GPay / PhonePe / Paytm / any UPI app</p>
-                      <p>2. Scan this QR code</p>
+                      <p>1. Tap "Pay with UPI App" below — your UPI app will open</p>
+                      <p>2. OR scan QR code from another device</p>
                       <p>3. Amount <span className="font-bold">₹{Number(payAmount).toLocaleString('en-IN')}</span> is auto-filled</p>
-                      <p>4. Complete payment &amp; note the <span className="font-bold">UTR number</span></p>
+                      <p>4. Complete &amp; note the <span className="font-bold">UTR / Ref number</span></p>
+                    </div>
+
+                    {/* ── Pay with UPI App button — opens installed UPI app directly ── */}
+                    <a
+                      href={`upi://pay?pa=${encodeURIComponent(myFee.upiId)}&pn=${encodeURIComponent(myFee.bankName || 'VSIT')}&am=${payAmount}&cu=INR&tn=${encodeURIComponent('VSIT Fee Payment')}`}
+                      onClick={e => {
+                        // On desktop this won't work — show hint
+                        if (!/android|iphone|ipad/i.test(navigator.userAgent)) {
+                          e.preventDefault()
+                          alert('UPI App payment works on mobile only. Please use QR code or open this page on your phone.')
+                        }
+                      }}
+                      className="block w-full mb-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white py-4 rounded-2xl font-bold text-base shadow-md text-center hover:shadow-lg active:scale-95 transition-all"
+                    >
+                      📱 Pay with UPI App
+                      <span className="block text-xs font-normal text-white text-opacity-80 mt-0.5">GPay • PhonePe • Paytm • BHIM</span>
+                    </a>
+
+                    <div className="flex items-center gap-2 my-2">
+                      <div className="flex-1 h-px bg-gray-200" />
+                      <span className="text-xs text-gray-400 font-medium">or scan QR</span>
+                      <div className="flex-1 h-px bg-gray-200" />
                     </div>
                   </>
                 ) : (
@@ -398,8 +420,8 @@ export default function StudentFee() {
                 )}
 
                 <button onClick={handleIPaid}
-                  className="w-full bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl font-bold text-base shadow-md transition-colors">
-                  ✅ I Have Paid — Enter UTR
+                  className="w-full bg-white border-2 border-green-500 text-green-700 py-3.5 rounded-2xl font-bold text-sm hover:bg-green-50 transition-colors mt-1">
+                  ✅ I Have Paid — Submit UTR Number
                 </button>
               </div>
             )}
