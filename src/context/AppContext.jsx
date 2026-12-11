@@ -44,13 +44,16 @@ export function AppProvider({ children }) {
   // ── Load all data from Firestore on mount ─────────────────────────────────
   useEffect(() => {
     const unsubs = []
+    let loadedCount = 0
+    const totalLoaders = 1 // only admin is critical for login
 
-    // Admin
+    // Admin — most critical, set loading false only after this loads
     const adminRef = doc(db, 'config', 'admin')
     const u0 = onSnapshot(adminRef, snap => {
       if (snap.exists()) setAdminState(snap.data())
       else setAdminState({ created: false, name: '', email: '', password: '' })
-    })
+      setLoading(false) // admin loaded — app can render
+    }, () => setLoading(false)) // error fallback
     unsubs.push(u0)
 
     // Students
@@ -133,7 +136,7 @@ export function AppProvider({ children }) {
     })
     unsubs.push(u12)
 
-    setLoading(false)
+    // Note: setLoading(false) is now called inside admin onSnapshot above
     return () => unsubs.forEach(u => u())
   }, [])
 
@@ -322,8 +325,13 @@ export function AppProvider({ children }) {
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <div className="text-6xl mb-4">🎓</div>
-          <p className="text-gray-600 font-semibold text-lg">Virendra Swaroop Institute of Technology</p>
-          <p className="text-gray-400 text-sm mt-2">Loading...</p>
+          <p className="text-gray-700 font-bold text-lg">Virendra Swaroop Institute of Technology</p>
+          <p className="text-gray-400 text-sm mt-2">Connecting to server...</p>
+          <div className="mt-4 flex justify-center gap-1">
+            <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce" style={{animationDelay:'0ms'}}></div>
+            <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce" style={{animationDelay:'150ms'}}></div>
+            <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce" style={{animationDelay:'300ms'}}></div>
+          </div>
         </div>
       </div>
     )
