@@ -7,8 +7,18 @@ const SLOT_TYPES = ['Lecture','Lab','Tutorial','Break','Lunch','Free']
 const emptySlot = { startTime:'', endTime:'', subject:'', subjectCode:'', faculty:'', facultyCode:'', room:'', type:'Lecture' }
 
 export default function TimetableManager() {
-  const { currentUser, students, timetables, saveTimetableDay, deleteTimetableDay, getTimetableForClass } = useApp()
+  const { currentUser, students, teachers, hods, timetables, saveTimetableDay, deleteTimetableDay, getTimetableForClass } = useApp()
   const dept = currentUser?.department
+
+  // All faculty for this dept: dept teachers + HOD itself
+  const deptTeachers = teachers.filter(t => t.department === dept)
+  const deptHod      = Object.values(hods || {}).find(h => h.department === dept)
+
+  // Combined faculty list: HOD first, then teachers
+  const facultyList = [
+    ...(deptHod ? [{ name: deptHod.name, code: deptHod.hodId, label: `${deptHod.name} (HOD)` }] : []),
+    ...deptTeachers.map(t => ({ name: t.name, code: t.teacherId, label: `${t.name} (${t.teacherId})` })),
+  ]
 
   // Get unique classes in this dept
   const deptClasses = [...new Set(students.filter(s => s.department === dept && s.class).map(s => s.class))]
@@ -204,18 +214,32 @@ export default function TimetableManager() {
                           placeholder="e.g. BCA-6001" />
                       </div>
 
-                      {/* Faculty */}
-                      <div>
+                      {/* Faculty — dropdown from dept teachers + HOD */}
+                      <div className="col-span-2">
                         <label className="block text-xs font-semibold text-gray-500 mb-1">Faculty Name</label>
-                        <input type="text" value={slot.faculty} onChange={e => updateSlot(i, 'faculty', e.target.value)}
-                          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-400"
-                          placeholder="e.g. Mr. Pawan Kumar" />
+                        <select
+                          value={slot.faculty}
+                          onChange={e => {
+                            const selected = facultyList.find(f => f.name === e.target.value)
+                            updateSlot(i, 'faculty', e.target.value)
+                            if (selected) updateSlot(i, 'facultyCode', selected.code)
+                            else updateSlot(i, 'facultyCode', '')
+                          }}
+                          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-400 bg-white">
+                          <option value="">— Select Faculty —</option>
+                          {facultyList.map(f => (
+                            <option key={f.code} value={f.name}>{f.label}</option>
+                          ))}
+                        </select>
+                        {facultyList.length === 0 && (
+                          <p className="text-xs text-orange-500 mt-1">No teachers found in your department. Add teachers first.</p>
+                        )}
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-500 mb-1">Faculty Code</label>
-                        <input type="text" value={slot.facultyCode} onChange={e => updateSlot(i, 'facultyCode', e.target.value.toUpperCase())}
-                          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-400"
-                          placeholder="e.g. F345" />
+                        <label className="block text-xs font-semibold text-gray-500 mb-1">Faculty Code <span className="text-gray-400 font-normal">(auto-filled)</span></label>
+                        <input type="text" value={slot.facultyCode} readOnly
+                          className="w-full border border-gray-100 rounded-xl px-3 py-2 text-sm bg-gray-50 text-gray-500 font-mono"
+                          placeholder="Auto-filled on selection" />
                       </div>
 
                       {/* Room */}
