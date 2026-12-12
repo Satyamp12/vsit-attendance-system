@@ -29,18 +29,20 @@ const teacherNav = [
   { path: '/profile',       label: 'Profile',    icon: '👤' },
 ]
 const studentNav = [
-  { path: '/dashboard',     label: 'Home',       icon: '🏠' },
-  { path: '/my-notices',    label: 'Notices',    icon: '📢' },
-  { path: '/my-fee',        label: 'Fee',        icon: '💰' },
-  { path: '/reports',       label: 'Attendance', icon: '📊' },
-  { path: '/leaves',        label: 'Leave',      icon: '📝' },
-  { path: '/notifications', label: 'Alerts',     icon: '🔔' },
-  { path: '/profile',       label: 'Profile',    icon: '👤' },
+  { path: '/dashboard',      label: 'Home',       icon: '🏠' },
+  { path: '/my-timetable',   label: 'Timetable',  icon: '📅' },
+  { path: '/my-notices',     label: 'Notices',    icon: '📢' },
+  { path: '/my-fee',         label: 'Fee',        icon: '💰' },
+  { path: '/reports',        label: 'Attendance', icon: '📊' },
+  { path: '/leaves',         label: 'Leave',      icon: '📝' },
+  { path: '/notifications',  label: 'Alerts',     icon: '🔔' },
+  { path: '/profile',        label: 'Profile',    icon: '👤' },
 ]
 const hodNav = [
-  { path: '/dashboard',  label: 'Dashboard', icon: '🏠' },
-  { path: '/my-notices', label: 'Notices',   icon: '📢' },
-  { path: '/profile',    label: 'Profile',   icon: '👤' },
+  { path: '/dashboard',  label: 'Dashboard',  icon: '🏠' },
+  { path: '/my-notices', label: 'Notices',    icon: '📢' },
+  { path: '/timetable',  label: 'Timetable',  icon: '📅' },
+  { path: '/profile',    label: 'Profile',    icon: '👤' },
 ]
 
 export default function Layout({ children }) {

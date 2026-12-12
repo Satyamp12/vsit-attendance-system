@@ -160,7 +160,7 @@ export default function StudentDashboard() {
         )}
       </div>
 
-      {/* ── Notice Board ── */}
+      {/* Notice Board */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-bold text-gray-800 flex items-center gap-2">

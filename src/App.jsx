@@ -9,6 +9,8 @@ import FeeManagement from './pages/FeeManagement'
 import StudentFee from './pages/StudentFee'
 import NoticeBoard from './pages/NoticeBoard'
 import StudentNotices from './pages/StudentNotices'
+import TimetableManager from './pages/TimetableManager'
+import StudentTimetable from './pages/StudentTimetable'
 import HODManagement from './pages/HODManagement'
 import HODDashboard from './pages/HODDashboard'
 import ClassManagement from './pages/ClassManagement'
@@ -79,6 +81,16 @@ function AppRoutes() {
       <Route path="/my-notices" element={
         <ProtectedRoute roles={['student','teacher','hod']}>
           <Layout><StudentNotices /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/timetable" element={
+        <ProtectedRoute roles={['hod']}>
+          <Layout><TimetableManager /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/my-timetable" element={
+        <ProtectedRoute roles={['student']}>
+          <Layout><StudentTimetable /></Layout>
         </ProtectedRoute>
       } />
       <Route path="/classes" element={
