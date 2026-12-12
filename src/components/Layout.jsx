@@ -44,7 +44,7 @@ const hodNav = [
 ]
 
 export default function Layout({ children }) {
-  const { currentUser, logout, notifications, notices, deleteAdmin } = useApp()
+  const { currentUser, logout, notifications, notices, noticeReads, isNoticeRead, deleteAdmin } = useApp()
   const location = useLocation()
   const navigate  = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -64,6 +64,10 @@ export default function Layout({ children }) {
     return true
   })
   const urgentNotices = activeNotices.filter(n => n.priority === 'Urgent').length
+
+  // Unread notices count
+  const userId = currentUser?.teacherId || currentUser?.hodId || currentUser?.rollNo || currentUser?.id
+  const unreadNotices = activeNotices.filter(n => !(noticeReads||[]).some(r => r.noticeId === n.id && r.userId === userId)).length
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
 
   useEffect(() => {
@@ -187,8 +191,10 @@ export default function Layout({ children }) {
             {currentUser?.role !== 'admin' && (
               <Link to="/my-notices" className="relative">
                 <span className="text-xl">📢</span>
-                {urgentNotices > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">{urgentNotices}</span>
+                {unreadNotices > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">
+                    {unreadNotices > 9 ? '9+' : unreadNotices}
+                  </span>
                 )}
               </Link>
             )}
@@ -225,8 +231,8 @@ export default function Layout({ children }) {
               <span className={`text-xs font-medium leading-none ${location.pathname === item.path ? 'text-indigo-700' : 'text-gray-400'}`}>
                 {item.label.length > 7 ? item.label.slice(0, 7) : item.label}
               </span>
-              {item.path === '/notifications' && unread > 0 && (
-                <span className="absolute top-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">{unread}</span>
+              {item.path === '/my-notices' && unreadNotices > 0 && (
+                <span className="absolute top-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">{unreadNotices > 9 ? '9+' : unreadNotices}</span>
               )}
             </Link>
           ))}
@@ -288,8 +294,8 @@ export default function Layout({ children }) {
                   {item.path === '/notices' && activeNotices.length > 0 && (
                     <span className="bg-indigo-400 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{activeNotices.length}</span>
                   )}
-                  {item.path === '/my-notices' && urgentNotices > 0 && (
-                    <span className="bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{urgentNotices}</span>
+                  {item.path === '/my-notices' && unreadNotices > 0 && (
+                    <span className="bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{unreadNotices > 9 ? '9+' : unreadNotices}</span>
                   )}
                 </Link>
               ))}

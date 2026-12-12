@@ -49,6 +49,7 @@ export function AppProvider({ children }) {
   const [fees, setFees]                         = useState([])
   const [feePayments, setFeePayments]           = useState([])
   const [notices, setNotices]                   = useState([])
+  const [noticeReads, setNoticeReads]           = useState([]) // { userId, noticeId }
   // ── Load all data from Firestore on mount ─────────────────────────────────
   useEffect(() => {
     const unsubs = []
@@ -161,6 +162,12 @@ export function AppProvider({ children }) {
       setNotices(snap.docs.map(d => ({ ...d.data(), id: d.id })))
     })
     unsubs.push(u15)
+
+    // Notice reads
+    const u16 = onSnapshot(collection(db, 'noticeReads'), snap => {
+      setNoticeReads(snap.docs.map(d => ({ ...d.data(), id: d.id })))
+    })
+    unsubs.push(u16)
 
     // Note: setLoading(false) is now called inside admin onSnapshot above
     return () => unsubs.forEach(u => u())
@@ -390,10 +397,21 @@ export function AppProvider({ children }) {
     feePayments.filter(p => p.studentId === studentId)
 
   // ── NOTICES ───────────────────────────────────────────────────────────────
-  // notice: { title, body, category, targetRole, targetDept, priority, date, createdBy }
   const addNotice    = async (notice) => await addDoc(collection(db, 'notices'), { ...notice, date: today, createdAt: Date.now() })
   const updateNotice = async (id, data) => await updateDoc(doc(db, 'notices', id), data)
   const deleteNotice = async (id) => await deleteDoc(doc(db, 'notices', id))
+
+  // Mark a notice as read by current user
+  const markNoticeRead = async (noticeId, userId) => {
+    const already = noticeReads.find(r => r.noticeId === noticeId && r.userId === userId)
+    if (!already) {
+      await addDoc(collection(db, 'noticeReads'), { noticeId, userId, readAt: today })
+    }
+  }
+
+  // Check if a notice is read by a user
+  const isNoticeRead = (noticeId, userId) =>
+    noticeReads.some(r => r.noticeId === noticeId && r.userId === userId)
 
   // ── Loading screen ────────────────────────────────────────────────────────
   if (loading) {
@@ -428,7 +446,7 @@ export function AppProvider({ children }) {
       marks, addMark, updateMark, deleteMark, getStudentMarks,
       fees, addFee, updateFee, deleteFee, getStudentFee,
       feePayments, recordFeePayment, updateFeePayment, getStudentFeePayments,
-      notices, addNotice, updateNotice, deleteNotice,
+      notices, addNotice, updateNotice, deleteNotice, markNoticeRead, isNoticeRead, noticeReads,
       students,  addStudent,  updateStudent,  deleteStudent,
       teachers,  addTeacher,  updateTeacher,  deleteTeacher,
       classes,   addClass,    updateClass,    deleteClass,
