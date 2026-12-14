@@ -6,10 +6,18 @@ const ACCEPT = '.pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.txt'
 // Convert Cloudinary URL to force-download URL
 function dlUrl(url, fileName) {
   if (!url) return '#'
-  // For raw files: insert fl_attachment in URL
-  // https://res.cloudinary.com/cloud/raw/upload/v.../file.pdf
-  // → https://res.cloudinary.com/cloud/raw/upload/fl_attachment:filename/v.../file.pdf
   const safeName = (fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
+  // Handle both image and raw Cloudinary URLs
+  if (url.includes('/raw/upload/')) {
+    return url.replace('/raw/upload/', `/raw/upload/fl_attachment:${safeName}/`)
+  }
+  if (url.includes('/image/upload/')) {
+    return url.replace('/image/upload/', `/image/upload/fl_attachment:${safeName}/`)
+  }
+  if (url.includes('/auto/upload/')) {
+    return url.replace('/auto/upload/', `/auto/upload/fl_attachment:${safeName}/`)
+  }
+  // fallback — insert fl_attachment after /upload/
   return url.replace('/upload/', `/upload/fl_attachment:${safeName}/`)
 }
 

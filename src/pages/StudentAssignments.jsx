@@ -4,6 +4,8 @@ import { useApp } from '../context/AppContext'
 function dlUrl(url, fileName) {
   if (!url) return '#'
   const safeName = (fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
+  if (url.includes('/raw/upload/'))   return url.replace('/raw/upload/',   `/raw/upload/fl_attachment:${safeName}/`)
+  if (url.includes('/image/upload/')) return url.replace('/image/upload/', `/image/upload/fl_attachment:${safeName}/`)
   return url.replace('/upload/', `/upload/fl_attachment:${safeName}/`)
 }
 

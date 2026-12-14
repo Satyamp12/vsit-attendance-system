@@ -435,13 +435,12 @@ export function AppProvider({ children }) {
       formData.append('file', file)
       formData.append('upload_preset', CLOUDINARY_PRESET)
       formData.append('folder', 'vsit')
-
-      // Use 'raw' resource type for non-image files (PDF, Word, PPT etc)
-      const isImage = file.type.startsWith('image/')
-      const resourceType = isImage ? 'image' : 'raw'
+      formData.append('resource_type', 'auto')
+      formData.append('access_mode', 'public')
 
       const xhr = new XMLHttpRequest()
-      xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/${resourceType}/upload`)
+      // Always use 'auto' — Cloudinary detects type automatically
+      xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/auto/upload`)
 
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable && onProgress) {
@@ -451,9 +450,17 @@ export function AppProvider({ children }) {
       xhr.onload = () => {
         if (xhr.status === 200) {
           const data = JSON.parse(xhr.responseText)
-          // For raw files, force download URL using fl_attachment
-          let url = data.secure_url
-          resolve({ url, publicId: data.public_id, fileName: file.name, fileType: file.type, fileSize: file.size })
+          // Build a direct access URL
+          // For raw files Cloudinary returns resource_type='raw'
+          // We store the secure_url as-is; download handled via Google Drive fallback
+          resolve({
+            url:        data.secure_url,
+            publicId:   data.public_id,
+            resourceType: data.resource_type,
+            fileName:   file.name,
+            fileType:   file.type,
+            fileSize:   file.size,
+          })
         } else {
           reject(new Error('Upload failed: ' + xhr.responseText))
         }
