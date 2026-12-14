@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc,
-  collection, getDocs, onSnapshot, addDoc
+  doc, setDoc, updateDoc, deleteDoc,
+  collection, onSnapshot, addDoc
 } from 'firebase/firestore'
-import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage'
-import { db, storage } from '../firebase'
+import { db } from '../firebase'
 
 const AppContext = createContext()
 
@@ -426,78 +425,92 @@ export function AppProvider({ children }) {
     })
   }
 
-  // ── ASSIGNMENTS ───────────────────────────────────────────────────────────
-  // Upload file to Firebase Storage + save assignment doc to Firestore
-  const uploadAssignment = async (file, meta, onProgress) => {
-    const path = `assignments/${Date.now()}_${file.name}`
-    const storageRef = ref(storage, path)
+  // ── ASSIGNMENTS (Cloudinary upload) ──────────────────────────────────────
+  const CLOUDINARY_CLOUD = 'hkqrp5oc'
+  const CLOUDINARY_PRESET = 'vsit_assignments'
+
+  const uploadToCloudinary = (file, onProgress) => {
     return new Promise((resolve, reject) => {
-      const task = uploadBytesResumable(storageRef, file)
-      task.on('state_changed',
-        snap => onProgress && onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100)),
-        reject,
-        async () => {
-          const url = await getDownloadURL(task.snapshot.ref)
-          const docRef = await addDoc(collection(db, 'assignments'), {
-            ...meta,
-            fileUrl:  url,
-            filePath: path,
-            fileName: file.name,
-            fileType: file.type,
-            fileSize: file.size,
-            createdAt: Date.now(),
-            date:      today,
-          })
-          resolve({ id: docRef.id, url })
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('upload_preset', CLOUDINARY_PRESET)
+      formData.append('folder', 'vsit')
+
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/auto/upload`)
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) {
+          onProgress(Math.round((e.loaded / e.total) * 100))
         }
-      )
+      }
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          const data = JSON.parse(xhr.responseText)
+          resolve({ url: data.secure_url, publicId: data.public_id, fileName: file.name, fileType: file.type, fileSize: file.size })
+        } else {
+          reject(new Error('Upload failed'))
+        }
+      }
+      xhr.onerror = () => reject(new Error('Network error'))
+      xhr.send(formData)
     })
   }
 
+  const uploadAssignment = async (file, meta, onProgress) => {
+    const result = await uploadToCloudinary(file, onProgress)
+    const docRef = await addDoc(collection(db, 'assignments'), {
+      ...meta,
+      fileUrl:   result.url,
+      publicId:  result.publicId,
+      fileName:  result.fileName,
+      fileType:  result.fileType,
+      fileSize:  result.fileSize,
+      createdAt: Date.now(),
+      date:      today,
+    })
+    return { id: docRef.id, url: result.url }
+  }
+
   const deleteAssignment = async (assignment) => {
-    // Delete file from storage
-    try { await deleteObject(ref(storage, assignment.filePath)) } catch {}
     // Delete all submissions for this assignment
     const subs = submissions.filter(s => s.assignmentId === assignment.id)
     for (const s of subs) {
-      try { await deleteObject(ref(storage, s.filePath)) } catch {}
       await deleteDoc(doc(db, 'submissions', s.id))
     }
     await deleteDoc(doc(db, 'assignments', assignment.id))
   }
 
-  // ── SUBMISSIONS ───────────────────────────────────────────────────────────
+  // ── SUBMISSIONS (Cloudinary upload) ──────────────────────────────────────
   const submitAssignment = async (file, meta, onProgress) => {
-    const path = `submissions/${meta.assignmentId}_${meta.studentId}_${Date.now()}_${file.name}`
-    const storageRef = ref(storage, path)
-    return new Promise((resolve, reject) => {
-      const task = uploadBytesResumable(storageRef, file)
-      task.on('state_changed',
-        snap => onProgress && onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100)),
-        reject,
-        async () => {
-          const url = await getDownloadURL(task.snapshot.ref)
-          // Check if student already submitted — update or add
-          const existing = submissions.find(s => s.assignmentId === meta.assignmentId && s.studentId === meta.studentId)
-          if (existing) {
-            try { await deleteObject(ref(storage, existing.filePath)) } catch {}
-            await updateDoc(doc(db, 'submissions', existing.id), {
-              fileUrl: url, filePath: path, fileName: file.name,
-              fileType: file.type, fileSize: file.size,
-              submittedAt: Date.now(), date: today, status: 'Submitted',
-            })
-            resolve({ id: existing.id, url })
-          } else {
-            const docRef = await addDoc(collection(db, 'submissions'), {
-              ...meta, fileUrl: url, filePath: path, fileName: file.name,
-              fileType: file.type, fileSize: file.size,
-              submittedAt: Date.now(), date: today, status: 'Submitted',
-            })
-            resolve({ id: docRef.id, url })
-          }
-        }
-      )
-    })
+    const result = await uploadToCloudinary(file, onProgress)
+    const existing = submissions.find(s => s.assignmentId === meta.assignmentId && s.studentId === meta.studentId)
+    if (existing) {
+      await updateDoc(doc(db, 'submissions', existing.id), {
+        fileUrl:     result.url,
+        publicId:    result.publicId,
+        fileName:    result.fileName,
+        fileType:    result.fileType,
+        fileSize:    result.fileSize,
+        submittedAt: Date.now(),
+        date:        today,
+        status:      'Submitted',
+      })
+      return { id: existing.id, url: result.url }
+    } else {
+      const docRef = await addDoc(collection(db, 'submissions'), {
+        ...meta,
+        fileUrl:     result.url,
+        publicId:    result.publicId,
+        fileName:    result.fileName,
+        fileType:    result.fileType,
+        fileSize:    result.fileSize,
+        submittedAt: Date.now(),
+        date:        today,
+        status:      'Submitted',
+      })
+      return { id: docRef.id, url: result.url }
+    }
   }
 
   const gradeSubmission = async (id, grade, feedback) =>
