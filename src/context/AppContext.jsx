@@ -426,7 +426,7 @@ export function AppProvider({ children }) {
   }
 
   // ── ASSIGNMENTS (Cloudinary upload) ──────────────────────────────────────
-  const CLOUDINARY_CLOUD = 'hkqrp5oc'
+  const CLOUDINARY_CLOUD  = 'hkqrp5oc'
   const CLOUDINARY_PRESET = 'vsit_assignments'
 
   const uploadToCloudinary = (file, onProgress) => {
@@ -434,13 +434,15 @@ export function AppProvider({ children }) {
       const formData = new FormData()
       formData.append('file', file)
       formData.append('upload_preset', CLOUDINARY_PRESET)
-      formData.append('folder', 'vsit')
-      formData.append('resource_type', 'auto')
-      formData.append('access_mode', 'public')
+
+      // Cloudinary requires resource_type in the URL, not FormData
+      // Use 'image' for images, 'raw' for everything else (PDF, Word, PPT)
+      const isImage = file.type.startsWith('image/')
+      const resourceType = isImage ? 'image' : 'raw'
+      const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/${resourceType}/upload`
 
       const xhr = new XMLHttpRequest()
-      // Always use 'auto' — Cloudinary detects type automatically
-      xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/auto/upload`)
+      xhr.open('POST', url)
 
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable && onProgress) {
@@ -450,19 +452,17 @@ export function AppProvider({ children }) {
       xhr.onload = () => {
         if (xhr.status === 200) {
           const data = JSON.parse(xhr.responseText)
-          // Build a direct access URL
-          // For raw files Cloudinary returns resource_type='raw'
-          // We store the secure_url as-is; download handled via Google Drive fallback
           resolve({
-            url:        data.secure_url,
-            publicId:   data.public_id,
-            resourceType: data.resource_type,
-            fileName:   file.name,
-            fileType:   file.type,
-            fileSize:   file.size,
+            url:          data.secure_url,
+            publicId:     data.public_id,
+            resourceType: resourceType,
+            fileName:     file.name,
+            fileType:     file.type,
+            fileSize:     file.size,
           })
         } else {
-          reject(new Error('Upload failed: ' + xhr.responseText))
+          const err = JSON.parse(xhr.responseText || '{}')
+          reject(new Error(err?.error?.message || 'Upload failed'))
         }
       }
       xhr.onerror = () => reject(new Error('Network error'))
