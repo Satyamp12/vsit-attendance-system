@@ -1,14 +1,5 @@
 import React, { useState, useRef } from 'react'
 import { useApp } from '../context/AppContext'
-
-function dlUrl(url, fileName) {
-  if (!url) return '#'
-  const safeName = (fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
-  if (url.includes('/raw/upload/'))   return url.replace('/raw/upload/',   `/raw/upload/fl_attachment:${safeName}/`)
-  if (url.includes('/image/upload/')) return url.replace('/image/upload/', `/image/upload/fl_attachment:${safeName}/`)
-  return url.replace('/upload/', `/upload/fl_attachment:${safeName}/`)
-}
-
 function fileIcon(type = '') {
   if (type.includes('pdf'))   return '📄'
   if (type.includes('image')) return '🖼️'
@@ -168,8 +159,8 @@ export default function StudentAssignments() {
                             )}
                           </div>
                           <div className="flex gap-1.5">
-                            <a href={dlUrl(mySub.fileUrl, mySub.fileName)} target="_blank" rel="noreferrer"
-                              className="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1.5 rounded-lg font-medium">👁️</a>
+                            <button onClick={() => window.open(mySub.fileUrl, '_blank', 'noopener,noreferrer')}
+                              className="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1.5 rounded-lg font-medium">👁️</button>
                           </div>
                         </div>
                       </div>
@@ -180,10 +171,10 @@ export default function StudentAssignments() {
                     )}
 
                     <div className="flex gap-2 mt-3">
-                      <a href={dlUrl(a.fileUrl, a.fileName)} target="_blank" rel="noreferrer"
+                      <button onClick={() => window.open(a.fileUrl, '_blank', 'noopener,noreferrer')}
                         className="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-2 rounded-xl font-semibold">
                         📥 Download Assignment
-                      </a>
+                      </button>
                       {!overdue && (
                         <button onClick={() => { setSubmitModal(a); setFile(null); setSubmitDone(false); setSubmitError(''); setProgress(0) }}
                           className="text-xs bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-xl font-semibold">

@@ -3,22 +3,11 @@ import { useApp, DEPARTMENTS } from '../context/AppContext'
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.txt'
 
-// Convert Cloudinary URL to force-download URL
-function dlUrl(url, fileName) {
-  if (!url) return '#'
-  const safeName = (fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
-  // Handle both image and raw Cloudinary URLs
-  if (url.includes('/raw/upload/')) {
-    return url.replace('/raw/upload/', `/raw/upload/fl_attachment:${safeName}/`)
-  }
-  if (url.includes('/image/upload/')) {
-    return url.replace('/image/upload/', `/image/upload/fl_attachment:${safeName}/`)
-  }
-  if (url.includes('/auto/upload/')) {
-    return url.replace('/auto/upload/', `/auto/upload/fl_attachment:${safeName}/`)
-  }
-  // fallback — insert fl_attachment after /upload/
-  return url.replace('/upload/', `/upload/fl_attachment:${safeName}/`)
+// Open file — works for both Cloudinary images and raw files
+function openFile(url, fileName) {
+  if (!url) return
+  // For PDFs/docs — try to open directly, browser handles it
+  window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 function fileIcon(type = '') {
@@ -180,10 +169,10 @@ export default function TeacherAssignments() {
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5 shrink-0">
-                    <a href={dlUrl(a.fileUrl, a.fileName)} target="_blank" rel="noreferrer"
+                    <button onClick={() => openFile(a.fileUrl, a.fileName)}
                       className="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg font-medium text-center">
                       👁️ View
-                    </a>
+                    </button>
                     <button onClick={() => setViewSubs(a.id)}
                       className="text-xs bg-green-50 text-green-700 hover:bg-green-100 px-3 py-1.5 rounded-lg font-medium relative">
                       📥 Submissions
@@ -342,10 +331,10 @@ export default function TeacherAssignments() {
                         )}
                       </div>
                       <div className="flex flex-col gap-1.5 shrink-0">
-                        <a href={dlUrl(s.fileUrl, s.fileName)} target="_blank" rel="noreferrer"
+                        <button onClick={() => openFile(s.fileUrl, s.fileName)}
                           className="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg font-medium">
                           📥 View
-                        </a>
+                        </button>
                         <button onClick={() => { setGradeModal(s); setGrade(s.grade||''); setFeedback(s.feedback||'') }}
                           className="text-xs bg-yellow-50 text-yellow-700 hover:bg-yellow-100 px-3 py-1.5 rounded-lg font-medium">
                           ✏️ Grade
