@@ -3,7 +3,8 @@ import {
   doc, getDoc, setDoc, updateDoc, deleteDoc,
   collection, getDocs, onSnapshot, addDoc
 } from 'firebase/firestore'
-import { db } from '../firebase'
+import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage'
+import { db, storage } from '../firebase'
 
 const AppContext = createContext()
 
@@ -50,7 +51,9 @@ export function AppProvider({ children }) {
   const [feePayments, setFeePayments]           = useState([])
   const [notices, setNotices]                   = useState([])
   const [noticeReads, setNoticeReads]           = useState({})
-  const [timetables, setTimetables]             = useState([]) // [{ id, className, department, day, slots:[{time,subject,subjectCode,faculty,facultyCode,room,type}] }]
+  const [timetables, setTimetables]             = useState([])
+  const [assignments, setAssignments]           = useState([])   // teacher uploads
+  const [submissions, setSubmissions]           = useState([])   // student submits // [{ id, className, department, day, slots:[{time,subject,subjectCode,faculty,facultyCode,room,type}] }]
   // ── Load all data from Firestore on mount ─────────────────────────────────
   useEffect(() => {
     const unsubs = []
@@ -169,6 +172,18 @@ export function AppProvider({ children }) {
       setTimetables(snap.docs.map(d => ({ ...d.data(), id: d.id })))
     })
     unsubs.push(u16)
+
+    // Assignments (teacher uploads)
+    const u17 = onSnapshot(collection(db, 'assignments'), snap => {
+      setAssignments(snap.docs.map(d => ({ ...d.data(), id: d.id })))
+    })
+    unsubs.push(u17)
+
+    // Submissions (student submissions)
+    const u18 = onSnapshot(collection(db, 'submissions'), snap => {
+      setSubmissions(snap.docs.map(d => ({ ...d.data(), id: d.id })))
+    })
+    unsubs.push(u18)
 
     // Note: setLoading(false) is now called inside admin onSnapshot above
     return () => unsubs.forEach(u => u())
@@ -411,6 +426,83 @@ export function AppProvider({ children }) {
     })
   }
 
+  // ── ASSIGNMENTS ───────────────────────────────────────────────────────────
+  // Upload file to Firebase Storage + save assignment doc to Firestore
+  const uploadAssignment = async (file, meta, onProgress) => {
+    const path = `assignments/${Date.now()}_${file.name}`
+    const storageRef = ref(storage, path)
+    return new Promise((resolve, reject) => {
+      const task = uploadBytesResumable(storageRef, file)
+      task.on('state_changed',
+        snap => onProgress && onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100)),
+        reject,
+        async () => {
+          const url = await getDownloadURL(task.snapshot.ref)
+          const docRef = await addDoc(collection(db, 'assignments'), {
+            ...meta,
+            fileUrl:  url,
+            filePath: path,
+            fileName: file.name,
+            fileType: file.type,
+            fileSize: file.size,
+            createdAt: Date.now(),
+            date:      today,
+          })
+          resolve({ id: docRef.id, url })
+        }
+      )
+    })
+  }
+
+  const deleteAssignment = async (assignment) => {
+    // Delete file from storage
+    try { await deleteObject(ref(storage, assignment.filePath)) } catch {}
+    // Delete all submissions for this assignment
+    const subs = submissions.filter(s => s.assignmentId === assignment.id)
+    for (const s of subs) {
+      try { await deleteObject(ref(storage, s.filePath)) } catch {}
+      await deleteDoc(doc(db, 'submissions', s.id))
+    }
+    await deleteDoc(doc(db, 'assignments', assignment.id))
+  }
+
+  // ── SUBMISSIONS ───────────────────────────────────────────────────────────
+  const submitAssignment = async (file, meta, onProgress) => {
+    const path = `submissions/${meta.assignmentId}_${meta.studentId}_${Date.now()}_${file.name}`
+    const storageRef = ref(storage, path)
+    return new Promise((resolve, reject) => {
+      const task = uploadBytesResumable(storageRef, file)
+      task.on('state_changed',
+        snap => onProgress && onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100)),
+        reject,
+        async () => {
+          const url = await getDownloadURL(task.snapshot.ref)
+          // Check if student already submitted — update or add
+          const existing = submissions.find(s => s.assignmentId === meta.assignmentId && s.studentId === meta.studentId)
+          if (existing) {
+            try { await deleteObject(ref(storage, existing.filePath)) } catch {}
+            await updateDoc(doc(db, 'submissions', existing.id), {
+              fileUrl: url, filePath: path, fileName: file.name,
+              fileType: file.type, fileSize: file.size,
+              submittedAt: Date.now(), date: today, status: 'Submitted',
+            })
+            resolve({ id: existing.id, url })
+          } else {
+            const docRef = await addDoc(collection(db, 'submissions'), {
+              ...meta, fileUrl: url, filePath: path, fileName: file.name,
+              fileType: file.type, fileSize: file.size,
+              submittedAt: Date.now(), date: today, status: 'Submitted',
+            })
+            resolve({ id: docRef.id, url })
+          }
+        }
+      )
+    })
+  }
+
+  const gradeSubmission = async (id, grade, feedback) =>
+    await updateDoc(doc(db, 'submissions', id), { grade, feedback, gradedAt: today })
+
   // ── TIMETABLE ─────────────────────────────────────────────────────────────
   // Each doc = one day's schedule for a class+dept
   // id format: className_department_day (e.g. CSE-A_CSE_Monday)
@@ -457,6 +549,8 @@ export function AppProvider({ children }) {
       notices, addNotice, updateNotice, deleteNotice,
       noticeReads, markNoticeRead,
       timetables, saveTimetableDay, deleteTimetableDay, getTimetableForClass,
+      assignments, uploadAssignment, deleteAssignment,
+      submissions, submitAssignment, gradeSubmission,
       students,  addStudent,  updateStudent,  deleteStudent,
       teachers,  addTeacher,  updateTeacher,  deleteTeacher,
       classes,   addClass,    updateClass,    deleteClass,

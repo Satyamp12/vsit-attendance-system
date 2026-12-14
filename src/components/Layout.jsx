@@ -2,6 +2,35 @@ import React, { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 
+// ── Watermark overlay — shows user identity on every screen ──────────────────
+function Watermark({ user }) {
+  if (!user) return null
+  const id   = user.email || user.teacherId || user.rollNo || user.hodId || ''
+  const text = `${user.name} • ${id} • VSIT`
+  return (
+    <div
+      className="fixed inset-0 pointer-events-none select-none z-30"
+      style={{ overflow: 'hidden' }}>
+      {Array.from({ length: 30 }).map((_, i) => (
+        <div key={i} style={{
+          position:    'absolute',
+          top:         `${(i % 6) * 18 + 2}%`,
+          left:        `${Math.floor(i / 6) * 22 - 5}%`,
+          transform:   'rotate(-25deg)',
+          fontSize:    '11px',
+          fontWeight:  '500',
+          color:       'rgba(0,0,0,0.055)',
+          whiteSpace:  'nowrap',
+          fontFamily:  'monospace',
+          letterSpacing: '0.03em',
+        }}>
+          {text}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 const adminNav = [
   { path: '/dashboard',     label: 'Dashboard',    icon: '🏠' },
   { path: '/students',      label: 'Students',     icon: '👨‍🎓' },
@@ -18,31 +47,34 @@ const adminNav = [
   { path: '/profile',       label: 'Profile',      icon: '👤' },
 ]
 const teacherNav = [
-  { path: '/dashboard',     label: 'Dashboard',  icon: '🏠' },
-  { path: '/my-notices',    label: 'Notices',    icon: '📢' },
-  { path: '/students',      label: 'Students',   icon: '👨‍🎓' },
-  { path: '/subjects',      label: 'Subjects',   icon: '📚' },
-  { path: '/attendance',    label: 'Attendance', icon: '✅' },
-  { path: '/reports',       label: 'Reports',    icon: '📊' },
-  { path: '/leaves',        label: 'Leaves',     icon: '📝' },
-  { path: '/notifications', label: 'Alerts',     icon: '🔔' },
-  { path: '/profile',       label: 'Profile',    icon: '👤' },
+  { path: '/dashboard',     label: 'Dashboard',   icon: '🏠' },
+  { path: '/my-notices',    label: 'Notices',     icon: '📢' },
+  { path: '/assignments',   label: 'Assignments', icon: '📋' },
+  { path: '/students',      label: 'Students',    icon: '👨‍🎓' },
+  { path: '/subjects',      label: 'Subjects',    icon: '📚' },
+  { path: '/attendance',    label: 'Attendance',  icon: '✅' },
+  { path: '/reports',       label: 'Reports',     icon: '📊' },
+  { path: '/leaves',        label: 'Leaves',      icon: '📝' },
+  { path: '/notifications', label: 'Alerts',      icon: '🔔' },
+  { path: '/profile',       label: 'Profile',     icon: '👤' },
 ]
 const studentNav = [
-  { path: '/dashboard',      label: 'Home',       icon: '🏠' },
-  { path: '/my-timetable',   label: 'Timetable',  icon: '📅' },
-  { path: '/my-notices',     label: 'Notices',    icon: '📢' },
-  { path: '/my-fee',         label: 'Fee',        icon: '💰' },
-  { path: '/reports',        label: 'Attendance', icon: '📊' },
-  { path: '/leaves',         label: 'Leave',      icon: '📝' },
-  { path: '/notifications',  label: 'Alerts',     icon: '🔔' },
-  { path: '/profile',        label: 'Profile',    icon: '👤' },
+  { path: '/dashboard',      label: 'Home',        icon: '🏠' },
+  { path: '/my-timetable',   label: 'Timetable',   icon: '📅' },
+  { path: '/my-assignments', label: 'Assignments', icon: '📋' },
+  { path: '/my-notices',     label: 'Notices',     icon: '📢' },
+  { path: '/my-fee',         label: 'Fee',         icon: '💰' },
+  { path: '/reports',        label: 'Attendance',  icon: '📊' },
+  { path: '/leaves',         label: 'Leave',       icon: '📝' },
+  { path: '/notifications',  label: 'Alerts',      icon: '🔔' },
+  { path: '/profile',        label: 'Profile',     icon: '👤' },
 ]
 const hodNav = [
-  { path: '/dashboard',  label: 'Dashboard',  icon: '🏠' },
-  { path: '/my-notices', label: 'Notices',    icon: '📢' },
-  { path: '/timetable',  label: 'Timetable',  icon: '📅' },
-  { path: '/profile',    label: 'Profile',    icon: '👤' },
+  { path: '/dashboard',  label: 'Dashboard',   icon: '🏠' },
+  { path: '/my-notices', label: 'Notices',     icon: '📢' },
+  { path: '/timetable',  label: 'Timetable',   icon: '📅' },
+  { path: '/assignments',label: 'Assignments', icon: '📋' },
+  { path: '/profile',    label: 'Profile',     icon: '👤' },
 ]
 
 export default function Layout({ children }) {
@@ -54,11 +86,19 @@ export default function Layout({ children }) {
   const [deletePw, setDeletePw]               = useState('')
   const [deleteError, setDeleteError]         = useState('')
   const [isMobile, setIsMobile]               = useState(window.innerWidth < 768)
+  const [isHidden, setIsHidden]               = useState(false)
 
   useEffect(() => {
     const handler = () => setIsMobile(window.innerWidth < 768)
     window.addEventListener('resize', handler)
     return () => window.removeEventListener('resize', handler)
+  }, [])
+
+  // Black screen when app goes to background (reduces screenshot via screen recorder)
+  useEffect(() => {
+    const handleVis = () => setIsHidden(document.hidden)
+    document.addEventListener('visibilitychange', handleVis)
+    return () => document.removeEventListener('visibilitychange', handleVis)
   }, [])
 
   const unread = notifications.filter(n => !n.read).length

@@ -11,6 +11,8 @@ import NoticeBoard from './pages/NoticeBoard'
 import StudentNotices from './pages/StudentNotices'
 import TimetableManager from './pages/TimetableManager'
 import StudentTimetable from './pages/StudentTimetable'
+import TeacherAssignments from './pages/TeacherAssignments'
+import StudentAssignments from './pages/StudentAssignments'
 import HODManagement from './pages/HODManagement'
 import HODDashboard from './pages/HODDashboard'
 import ClassManagement from './pages/ClassManagement'
@@ -91,6 +93,16 @@ function AppRoutes() {
       <Route path="/my-timetable" element={
         <ProtectedRoute roles={['student']}>
           <Layout><StudentTimetable /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/assignments" element={
+        <ProtectedRoute roles={['teacher','hod']}>
+          <Layout><TeacherAssignments /></Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/my-assignments" element={
+        <ProtectedRoute roles={['student']}>
+          <Layout><StudentAssignments /></Layout>
         </ProtectedRoute>
       } />
       <Route path="/classes" element={
