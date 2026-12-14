@@ -3,6 +3,16 @@ import { useApp, DEPARTMENTS } from '../context/AppContext'
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.txt'
 
+// Convert Cloudinary URL to force-download URL
+function dlUrl(url, fileName) {
+  if (!url) return '#'
+  // For raw files: insert fl_attachment in URL
+  // https://res.cloudinary.com/cloud/raw/upload/v.../file.pdf
+  // → https://res.cloudinary.com/cloud/raw/upload/fl_attachment:filename/v.../file.pdf
+  const safeName = (fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
+  return url.replace('/upload/', `/upload/fl_attachment:${safeName}/`)
+}
+
 function fileIcon(type = '') {
   if (type.includes('pdf'))   return '📄'
   if (type.includes('image')) return '🖼️'
@@ -45,7 +55,7 @@ export default function TeacherAssignments() {
   const handleFileChange = (e) => {
     const f = e.target.files[0]
     if (!f) return
-    if (f.size > 20 * 1024 * 1024) { setFormError('File size must be under 20MB.'); return }
+    if (f.size > 10 * 1024 * 1024) { setFormError('File size must be under 10MB.'); return }
     setFile(f); setFormError('')
   }
 
@@ -162,7 +172,7 @@ export default function TeacherAssignments() {
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5 shrink-0">
-                    <a href={a.fileUrl} target="_blank" rel="noreferrer"
+                    <a href={dlUrl(a.fileUrl, a.fileName)} target="_blank" rel="noreferrer"
                       className="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg font-medium text-center">
                       👁️ View
                     </a>
@@ -241,7 +251,7 @@ export default function TeacherAssignments() {
 
               {/* File upload */}
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Assignment File * <span className="text-gray-400 font-normal">(PDF, Image, Word, PPT — max 20MB)</span></label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Assignment File * <span className="text-gray-400 font-normal">(PDF, Image, Word, PPT — max 10MB)</span></label>
                 <div
                   onClick={() => fileRef.current?.click()}
                   className={`w-full border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all ${
@@ -324,7 +334,7 @@ export default function TeacherAssignments() {
                         )}
                       </div>
                       <div className="flex flex-col gap-1.5 shrink-0">
-                        <a href={s.fileUrl} target="_blank" rel="noreferrer"
+                        <a href={dlUrl(s.fileUrl, s.fileName)} target="_blank" rel="noreferrer"
                           className="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg font-medium">
                           📥 View
                         </a>

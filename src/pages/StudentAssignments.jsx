@@ -1,6 +1,12 @@
 import React, { useState, useRef } from 'react'
 import { useApp } from '../context/AppContext'
 
+function dlUrl(url, fileName) {
+  if (!url) return '#'
+  const safeName = (fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
+  return url.replace('/upload/', `/upload/fl_attachment:${safeName}/`)
+}
+
 function fileIcon(type = '') {
   if (type.includes('pdf'))   return '📄'
   if (type.includes('image')) return '🖼️'
@@ -160,7 +166,7 @@ export default function StudentAssignments() {
                             )}
                           </div>
                           <div className="flex gap-1.5">
-                            <a href={mySub.fileUrl} target="_blank" rel="noreferrer"
+                            <a href={dlUrl(mySub.fileUrl, mySub.fileName)} target="_blank" rel="noreferrer"
                               className="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1.5 rounded-lg font-medium">👁️</a>
                           </div>
                         </div>
@@ -172,7 +178,7 @@ export default function StudentAssignments() {
                     )}
 
                     <div className="flex gap-2 mt-3">
-                      <a href={a.fileUrl} target="_blank" rel="noreferrer"
+                      <a href={dlUrl(a.fileUrl, a.fileName)} target="_blank" rel="noreferrer"
                         className="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-2 rounded-xl font-semibold">
                         📥 Download Assignment
                       </a>
