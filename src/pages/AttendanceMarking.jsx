@@ -141,23 +141,29 @@ export default function AttendanceMarking() {
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {classStudents.map((s, i) => (
-                  <tr key={s.id} className="hover:bg-gray-50">
+                  <tr key={s.id} className={`hover:bg-gray-50 ${s.locked ? 'opacity-50' : ''}`}>
                     <td className="px-5 py-4 text-gray-400">{i + 1}</td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold">
                           {s.name.charAt(0)}
                         </div>
-                        <span className="font-medium text-gray-800">{s.name}</span>
+                        <div>
+                          <span className="font-medium text-gray-800">{s.name}</span>
+                          {s.locked && <span className="ml-2 text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-semibold">🔒 Locked</span>}
+                        </div>
                       </div>
                     </td>
                     <td className="px-5 py-4 font-mono text-xs text-gray-500">{s.rollNo}</td>
                     <td className="px-5 py-4">
+                      {s.locked ? (
+                        <span className="text-xs text-gray-400 italic">Attendance locked</span>
+                      ) : (
                       <div className="flex gap-2">
                         {['Present', 'Absent', 'Leave'].map(status => (
                           <button
                             key={status}
-                            onClick={() => setMarks(prev => ({ ...prev, [s.id]: status }))}
+                            onClick={() => setMarks(prev => ({ ...prev, [s.id]: status })}}
                             className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                               marks[s.id] === status
                                 ? status === 'Present' ? 'bg-green-500 text-white shadow'
@@ -170,6 +176,7 @@ export default function AttendanceMarking() {
                           </button>
                         ))}
                       </div>
+                      )}
                     </td>
                   </tr>
                 ))}

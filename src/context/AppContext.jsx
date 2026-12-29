@@ -236,7 +236,6 @@ export function AppProvider({ children }) {
     if (role === 'student') {
       const student = students.find(s => s.rollNo?.toLowerCase() === identifier.toLowerCase())
       if (!student) return { success: false, msg: 'Roll number not found. Contact admin.' }
-      if (student.locked) return { success: false, msg: 'Account locked. Contact your HOD or admin.' }
       const correctPw = studentPasswords[student.rollNo]
       if (!correctPw) return { success: false, msg: 'Password not set. Contact admin.' }
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
@@ -367,6 +366,9 @@ export function AppProvider({ children }) {
   // ── ATTENDANCE ───────────────────────────────────────────────────────────
   const markAttendance = async (records) => {
     for (const r of records) {
+      // Skip locked students — attendance cannot be marked for them
+      const student = students.find(s => s.id === r.studentId)
+      if (student?.locked) continue
       await addDoc(collection(db, 'attendance'), { ...r, id: undefined })
     }
   }

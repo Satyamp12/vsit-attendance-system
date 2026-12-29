@@ -34,6 +34,18 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-6">
+
+      {/* Attendance Lock Warning */}
+      {currentUser?.locked && (
+        <div className="bg-orange-50 border-2 border-orange-300 rounded-2xl px-5 py-4 flex items-start gap-3">
+          <span className="text-2xl">🔒</span>
+          <div>
+            <p className="font-bold text-orange-700">Attendance Locked</p>
+            <p className="text-orange-600 text-sm mt-0.5">Your attendance is currently locked by admin/HOD. You can still login and use all features, but attendance cannot be marked until unlocked.</p>
+          </div>
+        </div>
+      )}
+
       {/* Welcome */}
       <div className={`rounded-2xl p-6 text-white ${rate >= 75 ? 'bg-gradient-to-r from-green-500 to-emerald-600' : rate >= 50 ? 'bg-gradient-to-r from-yellow-500 to-orange-600' : 'bg-gradient-to-r from-red-500 to-rose-600'}`}>
         <h2 className="text-2xl font-bold mb-1">Hello, {currentUser?.name}! 👋</h2>
