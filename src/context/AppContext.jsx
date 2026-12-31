@@ -236,6 +236,7 @@ export function AppProvider({ children }) {
     if (role === 'student') {
       const student = students.find(s => s.rollNo?.toLowerCase() === identifier.toLowerCase())
       if (!student) return { success: false, msg: 'Roll number not found. Contact admin.' }
+      // NOTE: locked students CAN login — only attendance is blocked
       const correctPw = studentPasswords[student.rollNo]
       if (!correctPw) return { success: false, msg: 'Password not set. Contact admin.' }
       if (password !== correctPw) return { success: false, msg: 'Incorrect password.' }
