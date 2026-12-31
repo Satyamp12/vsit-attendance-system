@@ -163,7 +163,7 @@ export default function AttendanceMarking() {
                         {['Present', 'Absent', 'Leave'].map(status => (
                           <button
                             key={status}
-                            onClick={() => setMarks(prev => ({ ...prev, [s.id]: status })}}
+                            onClick={() => setMarks(prev => ({ ...prev, [s.id]: status }))}
                             className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                               marks[s.id] === status
                                 ? status === 'Present' ? 'bg-green-500 text-white shadow'
